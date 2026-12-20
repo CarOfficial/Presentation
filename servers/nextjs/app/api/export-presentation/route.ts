@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs/promises";
+import os from "os";
 import path from "path";
 
 import {
@@ -8,6 +9,7 @@ import {
   runBundledPresentationExport,
 } from "@/lib/run-bundled-presentation-export";
 import { authStatusForRequest } from "@/lib/server-auth-role";
+import { applyReadablePptxFont } from "@/lib/pptx-font";
 
 function isValidFormat(value: unknown): value is BundledPresentationExportFormat {
   return value === "pdf" || value === "pptx";
@@ -17,6 +19,7 @@ async function readExportRequestBody(req: NextRequest): Promise<{
   format?: unknown;
   id?: unknown;
   title?: unknown;
+  fileName?: unknown;
 }> {
   const rawBody = await req.text();
   if (!rawBody.trim()) {
@@ -28,7 +31,12 @@ async function readExportRequestBody(req: NextRequest): Promise<{
     throw new Error("INVALID_BODY");
   }
 
-  return parsed as { format?: unknown; id?: unknown; title?: unknown };
+  return parsed as {
+    format?: unknown;
+    id?: unknown;
+    title?: unknown;
+    fileName?: unknown;
+  };
 }
 
 function buildExportDownloadUrl(outPath: string): string {
@@ -89,6 +97,55 @@ async function moveExportIntoOwnerDirectory(
   return destination;
 }
 
+function sanitizeDownloadBaseName(title: unknown): string {
+  const raw = typeof title === "string" ? title.trim() : "";
+  const withoutExtension = raw.replace(/\.(pptx|pdf)$/i, "");
+  const safe = withoutExtension
+    .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s._-]+|[\s._-]+$/g, "");
+  return safe.slice(0, 80).replace(/[\s._-]+$/g, "") || "presentation";
+}
+
+async function copyExportIntoDownloads(
+  outPath: string,
+  preferredBaseName: string
+): Promise<string | null> {
+  // The app runs on the user's own computer, so a copy in the real Downloads
+  // folder makes every export easy to find, like a normal browser download.
+  const homeDirectory = os.homedir();
+  if (!homeDirectory) {
+    return null;
+  }
+
+  const downloadsDirectory = path.join(homeDirectory, "Downloads");
+  const extension = path.extname(outPath);
+  const baseName = preferredBaseName || path.basename(outPath, extension);
+
+  try {
+    await fs.mkdir(downloadsDirectory, { recursive: true });
+    let candidate = path.join(downloadsDirectory, `${baseName}${extension}`);
+    let counter = 1;
+    for (;;) {
+      try {
+        await fs.access(candidate);
+      } catch {
+        break;
+      }
+      candidate = path.join(
+        downloadsDirectory,
+        `${baseName} (${counter})${extension}`
+      );
+      counter += 1;
+    }
+    await fs.copyFile(outPath, candidate);
+    return candidate;
+  } catch (error) {
+    console.warn("[export-presentation] Could not copy the export to Downloads", error);
+    return null;
+  }
+}
+
 export async function POST(req: NextRequest) {
   const auth = await authStatusForRequest(req);
   if (!auth.authenticated) {
@@ -112,7 +169,7 @@ export async function POST(req: NextRequest) {
     throw error;
   }
 
-  const { format, id, title } = body;
+  const { format, id, title, fileName } = body;
   const cookieHeader = req.headers.get("cookie") ?? "";
 
   if (typeof id !== "string" || !id.trim()) {
@@ -146,10 +203,23 @@ export async function POST(req: NextRequest) {
       unscopedOutPath,
       auth.user_id
     );
+    if (format === "pptx") {
+      await applyReadablePptxFont(outPath);
+    }
+    const preferredBaseName = sanitizeDownloadBaseName(
+      typeof fileName === "string" && fileName.trim()
+        ? fileName
+        : title
+    );
+    const downloadsPath = await copyExportIntoDownloads(
+      outPath,
+      preferredBaseName
+    );
 
     return NextResponse.json({
       success: true,
       path: buildExportDownloadUrl(outPath),
+      savedTo: downloadsPath,
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);

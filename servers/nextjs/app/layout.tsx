@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./motion.css";
+import "./workspace.css";
 import "katex/dist/katex.min.css";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
@@ -11,46 +12,28 @@ import MixpanelInitializer from "./MixpanelInitializer";
 import { Toaster } from "@/components/ui/sonner";
 import TailwindBrowserRuntime from "@/components/runtime/TailwindBrowserRuntime";
 export const metadata: Metadata = {
-  metadataBase: new URL("https://presenton.ai"),
-  title: "Presenton - Open Source AI presentation generator",
+  title: "ارائه‌ساز هوشمند | ساخت ارائه با هوش مصنوعی",
   description:
-    "Open-source AI presentation generator with custom layouts, multi-model support (OpenAI, Gemini, Ollama), and PDF/PPTX export. A free Gamma alternative.",
+    "سامانه محلی و آفلاین ساخت ارائه با هوش مصنوعی؛ تولید متن و تصویر با مدل‌های محلی و خروجی PPTX و PDF.",
   keywords: [
-    "AI presentation generator",
-    "data storytelling",
-    "data visualization tool",
-    "AI data presentation",
-    "presentation generator",
-    "data to presentation",
-    "interactive presentations",
-    "professional slides",
+    "ارائه‌ساز هوشمند",
+    "ساخت ارائه با هوش مصنوعی",
+    "پاورپوینت فارسی",
+    "هوش مصنوعی محلی",
   ],
   openGraph: {
-    title: "Presenton - Open Source AI presentation generator",
+    title: "ارائه‌ساز هوشمند | ساخت ارائه با هوش مصنوعی",
     description:
-      "Open-source AI presentation generator with custom layouts, multi-model support (OpenAI, Gemini, Ollama), and PDF/PPTX export. A free Gamma alternative.",
-    url: "https://presenton.ai",
-    siteName: "Presenton",
-    images: [
-      {
-        url: "https://presenton.ai/presenton-feature-graphics.png",
-        width: 1200,
-        height: 630,
-        alt: "Presenton Logo",
-      },
-    ],
+      "سامانه محلی و آفلاین ساخت ارائه با هوش مصنوعی؛ تولید متن و تصویر با مدل‌های محلی و خروجی PPTX و PDF.",
+    siteName: "ارائه‌ساز هوشمند",
+    locale: "fa_IR",
     type: "website",
-    locale: "en_US",
-  },
-  alternates: {
-    canonical: "https://presenton.ai",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Presenton - Open Source AI presentation generator",
+    title: "ارائه‌ساز هوشمند | ساخت ارائه با هوش مصنوعی",
     description:
-      "Open-source AI presentation generator with custom layouts, multi-model support (OpenAI, Gemini, Ollama), and PDF/PPTX export. A free Gamma alternative.",
-    images: ["https://presenton.ai/presenton-feature-graphics.png"],
+      "سامانه محلی و آفلاین ساخت ارائه با هوش مصنوعی؛ تولید متن و تصویر با مدل‌های محلی و خروجی PPTX و PDF.",
   },
 };
 

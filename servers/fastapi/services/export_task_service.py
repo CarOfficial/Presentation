@@ -439,6 +439,7 @@ class ExportTaskService:
                 "type": "export",
                 "url": url,
                 "format": export_as,
+                "quality": "high",
                 "title": title,
                 "fastapiUrl": fastapi_url or None,
                 "cookieHeader": cookie_header or None,

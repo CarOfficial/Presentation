@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { IMAGE_PROVIDERS, LLM_PROVIDERS } from '@/utils/providerConstants'
 import { useSelector } from 'react-redux'
 import { RootState } from '@/store/store'
+import GitHubProjectCard from '@/components/GitHubProjectCard'
 
 export type SettingsSection = 'text-provider' | 'image-provider' | 'web-search-provider' | 'privacy' | 'preferences' | 'admin' | 'session'
 
@@ -44,6 +45,7 @@ const SettingSideBar = ({ selectedProvider, setSelectedProvider, presentonSelect
                         </>
                     ) : null}
                 </div>
+                <GitHubProjectCard className='mt-6' />
             </div>
 
             <div className='border-t border-[#E1E1E5] py-5 relative z-50'>

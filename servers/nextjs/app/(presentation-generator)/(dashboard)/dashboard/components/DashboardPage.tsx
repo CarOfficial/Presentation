@@ -17,42 +17,19 @@ import { LegacyPresentationsTable } from "@/app/(presentation-generator)/(dashbo
 import { PresentationGenerationApi } from "@/app/(presentation-generator)/services/api/presentation-generation";
 import Link from "next/link";
 import Image from "next/image";
-import { Loader2 } from "lucide-react";
+import { History, Loader2, Plus } from "lucide-react";
 import { trackEvent, MixpanelEvent } from "@/utils/mixpanel";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useSelector } from "react-redux";
-import { RootState } from "@/store/store";
 import { notify } from "@/components/ui/sonner";
 import { sanitizeAnalyticsError } from "@/utils/analytics";
-import { IMAGE_PROVIDERS, LLM_PROVIDERS } from "@/utils/providerConstants";
 import { BlankPresentationDialog } from "./BlankPresentationDialog";
 import styles from "./dashboardMotion.module.css";
-
-const GITHUB_REPOSITORY_URL = "https://github.com/presenton/presenton";
-const DISCORD_INVITE_URL = "https://discord.com/invite/9ZsKKxudNE";
-const APP_UPDATE_URL = "https://presenton.ai/download";
 
 const actionCardBase =
   "absolute aspect-[16/9] h-[46.238px] w-[82.201px] rounded-[4.474px] border border-white/50 bg-cover bg-center bg-no-repeat shadow-[0_8px_18px_rgba(16,24,40,0.18)]";
 
-const dashboardHeaderPill =
-  "inline-flex shrink-0 items-center justify-center rounded-full text-[#191919] transition-colors hover:bg-[#F8F8FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] focus-visible:ring-offset-2";
-
-const dashboardHeaderAsset = (name: string) => `/dashboard-header/${name}`;
 const dashboardBodyAsset = (name: string) => `/dashboard-body/${name}`;
-
-const DashboardHeaderDivider = () => (
-  <span className="relative h-5 w-px shrink-0" aria-hidden="true">
-    <Image
-      src={dashboardHeaderAsset("divider.svg")}
-      alt=""
-      width={20}
-      height={1}
-      className="absolute left-1/2 top-1/2 h-px w-5 max-w-none -translate-x-1/2 -translate-y-1/2 rotate-90"
-    />
-  </span>
-);
 
 const FloatingActionCards = () => (
   <div className={`${styles.floatingCards} pointer-events-none absolute end-[14px] top-[-35px] z-0 hidden h-[64px] w-[158px] sm:block`}>
@@ -101,20 +78,20 @@ const DashboardActionCard = ({
   mediaClassName = "w-[96px]",
 }: DashboardActionCardProps) => {
   const className =
-    `${styles.actionCard} motion-press group/action relative isolate flex h-[90px] w-full min-w-0 overflow-visible rounded-[10.8px] border border-[#EDEEEF] bg-white text-[#191919] outline-none hover:border-[#D7D8DE] hover:shadow-[0_10px_28px_rgba(16,24,40,0.08)] focus-visible:ring-2 focus-visible:ring-[#7A5AF8] focus-visible:ring-offset-4 disabled:cursor-wait disabled:opacity-70 disabled:hover:border-[#EDEEEF] disabled:hover:shadow-none`;
+    `${styles.actionCard} motion-press group/action relative isolate flex h-[102px] w-full min-w-0 overflow-visible rounded-[20px] border border-[#0b1220]/[0.07] bg-white/85 text-[#0b1220] shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_20px_42px_-32px_rgba(15,23,42,0.45)] backdrop-blur-xl outline-none transition-all duration-300 hover:-translate-y-0.5 hover:border-[#f97316]/35 hover:shadow-[0_26px_50px_-28px_rgba(244,63,94,0.4)] focus-visible:ring-2 focus-visible:ring-[#f97316]/55 focus-visible:ring-offset-4 disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:border-[#0b1220]/[0.07] disabled:hover:shadow-none`;
   const content = (
     <>
       {children}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 rounded-[10.8px] bg-white"
+        className="pointer-events-none absolute inset-0 z-10 rounded-[20px] bg-white"
       />
       <div
-        className={`relative z-20 h-full ${mediaClassName} shrink-0 overflow-hidden rounded-s-[10.8px] bg-[#F8F8FB]`}
+        className={`relative z-20 h-full ${mediaClassName} shrink-0 overflow-hidden rounded-s-[20px] bg-[#fbfaf7]`}
       >
         {media}
       </div>
-      <span className="relative z-20 flex min-w-0 flex-1 items-center justify-center px-3 text-center font-syne text-sm font-medium leading-normal text-[#191919] sm:px-4">
+      <span className="relative z-20 flex min-w-0 flex-1 items-center justify-center px-3 text-center font-syne text-[13.5px] font-bold leading-6 text-[#0b1220] sm:px-4">
         {title}
       </span>
     </>
@@ -211,183 +188,32 @@ const sortPresentationsNewestFirst = (presentations: PresentationResponse[]) =>
     );
   });
 
-function formatGitHubStars(stars: number) {
-  if (stars >= 1_000_000) {
-    return `${(stars / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;
-  }
-  if (stars >= 1_000) {
-    return `${(stars / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-  }
-  return stars.toLocaleString();
-}
-
 function DashboardHeader() {
   const t = useTranslations("dashboard");
-  const tNav = useTranslations("nav");
-  const pathname = usePathname();
-  const llmConfig = useSelector(
-    (state: RootState) => state.userConfig.llm_config,
-  );
-  const [isElectronApp, setIsElectronApp] = useState(false);
-
-  const textProvider = LLM_PROVIDERS[llmConfig.LLM || "openai"];
-  const imageProvider = llmConfig.DISABLE_IMAGE_GENERATION
-    ? undefined
-    : IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER || ""];
-  const configuredProviders = [textProvider, imageProvider].filter(
-    (provider): provider is NonNullable<typeof provider> =>
-      Boolean(provider?.icon),
-  );
-
-  useEffect(() => {
-    setIsElectronApp(Boolean(window.electron));
-
-    let isMounted = true;
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const tw = useTranslations("workspace");
 
   return (
-    <header className="sticky top-0 z-50 ms-7 me-[9px] flex h-[105px] items-center justify-between border-b border-[#EDEEEF] bg-white px-1 max-lg:h-auto max-lg:min-h-[105px] max-lg:flex-col max-lg:items-start max-lg:gap-4 max-lg:py-5">
-      <div className="flex w-[504.392px] max-w-full shrink-0 items-center gap-3.5 max-xl:w-auto">
-        <h1 className="whitespace-nowrap font-syne text-[22px] font-medium leading-normal tracking-[-0.66px] text-[#101323]">
+    <header className="sticky top-0 z-40 me-3 flex min-h-[88px] items-center justify-between gap-3 border-b border-[#0b1220]/[0.06] bg-[#f7f5f0]/70 px-4 backdrop-blur-2xl max-lg:py-4 sm:me-6">
+      <div className="min-w-0">
+        <p className="text-[10.5px] font-semibold tracking-wide text-[#7b8698]">
+          {t("eyebrow")}
+        </p>
+        <h1 className="truncate whitespace-nowrap text-[22px] font-bold leading-8 tracking-[-0.4px] text-[#0b1220]">
           {t("heading")}
         </h1>
+        <p className="mt-0.5 hidden truncate text-[11.5px] text-[#5f6b7e] sm:block">
+          {t("subtitle")}
+        </p>
       </div>
-
-      <div className="max-w-full overflow-x-auto hide-scrollbar lg:overflow-visible">
-        <div className="flex h-[42.24px] w-max max-w-none items-center gap-3 rounded-full ps-3">
-          <div className="flex h-[42.24px] items-center gap-[18px] rounded-[32px] border border-[#EDEEEF] bg-white px-3 py-1">
-            <Link
-              href="/settings"
-              className={`${dashboardHeaderPill} h-[26.1px] gap-1.5 p-1.5`}
-              onClick={() =>
-                trackEvent(MixpanelEvent.Navigation, {
-                  from: pathname,
-                  to: "/settings",
-                  source: "dashboard_header_settings",
-                })
-              }
-            >
-              <span
-                className="flex h-[34.1px] shrink-0 items-center"
-                title={configuredProviders
-                  .map((provider) => provider.label)
-                  .join(" + ")}
-              >
-                {configuredProviders.map((provider, index) => (
-                  <span
-                    key={`${provider.value}-${index}`}
-                    className={`relative h-[22px] w-[22px] shrink-0 overflow-hidden rounded-full border-[1.238px] border-[#EDEEEF] bg-white ${
-                      index > 0 ? "-ms-[4.4px]" : "z-10"
-                    }`}
-                  >
-                    <Image
-                      src={provider.icon!}
-                      alt=""
-                      aria-hidden="true"
-                      width={224}
-                      height={224}
-                      className="h-full w-full rounded-full object-cover"
-                    />
-                  </span>
-                ))}
-              </span>
-              <span className="font-syne text-sm font-medium leading-[17.6px] tracking-[0.56px]">
-                {tNav("settings")}
-              </span>
-            </Link>
-
-            <DashboardHeaderDivider />
-
-            <Link
-              href={DISCORD_INVITE_URL}
-              target="_blank"
-              rel="noreferrer"
-              className={`${dashboardHeaderPill} h-[29.6px] gap-[8.8px] p-1.5`}
-              onClick={() =>
-                trackEvent(MixpanelEvent.Navigation, {
-                  from: pathname,
-                  to: DISCORD_INVITE_URL,
-                  source: "dashboard_header_discord",
-                })
-              }
-            >
-              <Image
-                src={dashboardHeaderAsset("discord.svg")}
-                alt=""
-                aria-hidden="true"
-                width={18}
-                height={18}
-                className="h-[17.6px] w-[17.6px] shrink-0"
-              />
-              <span className="font-syne text-sm font-normal leading-normal tracking-[-0.14px] text-[#191919]">
-                {t("joinDiscord")}
-              </span>
-            </Link>
-            <DashboardHeaderDivider />
-            <Link
-              href={GITHUB_REPOSITORY_URL}
-              target="_blank"
-              rel="noreferrer"
-              className={`${dashboardHeaderPill} h-[29.6px] gap-[8.8px] p-1.5`}
-              onClick={() =>
-                trackEvent(MixpanelEvent.Navigation, {
-                  from: pathname,
-                  to: GITHUB_REPOSITORY_URL,
-                  source: "dashboard_header_github",
-                })
-              }
-            >
-              <Image
-                src={dashboardHeaderAsset("github.svg")}
-                alt=""
-                aria-hidden="true"
-                width={18}
-                height={18}
-                className="h-[17.6px] w-[17.6px] shrink-0"
-              />
-            </Link>
-          </div>
-
-          {isElectronApp && (
-            <Link
-              href={APP_UPDATE_URL}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={t("updateApp")}
-              title={t("updateApp")}
-              className="relative flex h-[42.24px] w-[42.24px] shrink-0 items-center justify-center rounded-full border-[1.32px] border-[#D9D6FE] bg-[#FAFAFF] transition-colors hover:bg-[#F3F0FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] focus-visible:ring-offset-2"
-              onClick={() =>
-                trackEvent(MixpanelEvent.Navigation, {
-                  from: pathname,
-                  to: APP_UPDATE_URL,
-                  source: "dashboard_header_update_app",
-                  app_version: window.env?.APP_VERSION,
-                })
-              }
-            >
-              <Image
-                src={dashboardHeaderAsset("update-arrow.svg")}
-                alt=""
-                aria-hidden="true"
-                width={16}
-                height={16}
-                className="h-4 w-4 -rotate-90"
-              />
-              <Image
-                src={dashboardHeaderAsset("update-badge.svg")}
-                alt=""
-                aria-hidden="true"
-                width={14}
-                height={14}
-                className="absolute left-[26.44px] top-[-2.32px] h-[13.2px] w-[13.2px]"
-              />
-            </Link>
-          )}
-        </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Link href="/history" prefetch={false} className="ws-pill ws-focus !h-9">
+          <History className="h-3.5 w-3.5 text-[#6d5efc]" aria-hidden="true" />
+          <span className="hidden sm:inline">{tw("history")}</span>
+        </Link>
+        <Link href="/upload" prefetch={false} className="ws-btn-primary ws-focus !h-9 !px-4 !text-[12px]">
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">{t("createNew")}</span>
+        </Link>
       </div>
     </header>
   );
@@ -509,7 +335,7 @@ const DashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen w-full pb-10">
+    <div className="relative min-h-screen w-full overflow-x-clip pb-10 font-syne">
       {isBlankPresentationDialogOpen && (
         <BlankPresentationDialog
           open
@@ -522,11 +348,12 @@ const DashboardPage: React.FC = () => {
         />
       )}
       <DashboardHeader />
-      <section className="motion-enter relative z-10 overflow-visible pb-0 ps-3 pe-3 pt-[17px] sm:ps-6 sm:pe-[9px]">
-        <h2 className="w-full font-syne text-[16px] font-medium leading-[normal] text-[#191919]">
+      <section className="motion-enter relative z-10 overflow-visible px-4 pb-0 pt-6 sm:px-6">
+        <h2 className="flex items-center gap-2 text-[15px] font-bold leading-normal text-[#0b1220]">
+          <span className="h-4 w-1.5 rounded-full [background-image:linear-gradient(180deg,#f97316,#e11d48)]" aria-hidden="true" />
           {t("actions")}
         </h2>
-        <div className="mt-[18px] grid w-full max-w-[625px] grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid w-full max-w-[680px] grid-cols-1 gap-4 sm:grid-cols-2">
           <DashboardActionCard
             href="/upload"
             onClick={() =>
@@ -571,19 +398,20 @@ const DashboardPage: React.FC = () => {
           />
         </div>
       </section>
-      <section className="motion-fade motion-delay-1 relative z-10 mt-[46px] ps-3 pe-3 sm:ps-6 sm:pe-[9px]">
-        <div className="mb-[14px] flex items-center justify-between gap-4">
-          <h2 className="font-syne text-[16px] font-medium leading-[normal] text-[#191919]">
+      <section className="motion-fade motion-delay-1 relative z-10 mt-9 px-4 sm:px-6">
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <h2 className="flex items-center gap-2 text-[15px] font-bold leading-normal text-[#0b1220]">
+            <span className="h-4 w-1.5 rounded-full [background-image:linear-gradient(180deg,#7c3aed,#4f46e5)]" aria-hidden="true" />
             {t("decks")}
           </h2>
-          <div className="flex items-center gap-[17px]">
-            <div className="flex items-center rounded-[4px] border border-[#EDEEEF] p-1">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center rounded-full border border-[#0b1220]/[0.07] bg-white/75 p-1 shadow-[0_10px_22px_-18px_rgba(15,23,42,0.4)] backdrop-blur">
               <button
                 type="button"
                 onClick={() => setDeckViewMode("grid")}
                 aria-label={t("gridView")}
                 aria-pressed={deckViewMode === "grid"}
-                className={`flex items-center rounded px-2 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] ${deckViewMode === "grid" ? "bg-[#F6F6F9]" : "hover:bg-[#FAFAFC]"}`}
+                className={`flex items-center rounded-full px-2.5 py-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316]/55 ${deckViewMode === "grid" ? "bg-[#fff1e7] ring-1 ring-[#f97316]/30" : "hover:bg-white"}`}
               >
                 <GridViewIcon />
               </button>
@@ -592,7 +420,7 @@ const DashboardPage: React.FC = () => {
                 onClick={() => setDeckViewMode("list")}
                 aria-label={t("listView")}
                 aria-pressed={deckViewMode === "list"}
-                className={`flex items-center rounded px-2 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] ${deckViewMode === "list" ? "bg-[#F6F6F9]" : "hover:bg-[#FAFAFC]"}`}
+                className={`flex items-center rounded-full px-2.5 py-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316]/55 ${deckViewMode === "list" ? "bg-[#fff1e7] ring-1 ring-[#f97316]/30" : "hover:bg-white"}`}
               >
                 <ListViewIcon />
               </button>
@@ -611,7 +439,7 @@ const DashboardPage: React.FC = () => {
         />
       </section>
       {!isLoading && sortedLegacyPresentations.length > 0 && (
-        <div className="relative z-10 mt-[46px] px-3 sm:px-6">
+        <div className="relative z-10 mt-10 px-4 sm:px-6">
           <LegacyPresentationsTable
             presentations={sortedLegacyPresentations}
             onPresentationsDeleted={removeLegacyPresentations}

@@ -55,6 +55,19 @@ function buildRunOptions(task, legacyTask) {
     cookies && Object.keys(cookies).length && typeof task.url === "string"
       ? [{ url: task.url, match: "origin", cookies }]
       : [];
+  // Slide images are served by FastAPI on a different port, so the session
+  // cookie must also be sent to the FastAPI origin. Without it the export
+  // browser gets 401 and the exported PPTX/PDF has no slide images.
+  if (cookies && Object.keys(cookies).length && fastapiUrl) {
+    try {
+      const fastapiOrigin = new URL(fastapiUrl).origin;
+      if (!urlConfigs.some((config) => config.url === fastapiOrigin)) {
+        urlConfigs.push({ url: fastapiOrigin, match: "origin", cookies });
+      }
+    } catch {
+      // Ignore a malformed FastAPI URL.
+    }
+  }
   // Export Chromium and Node asset downloads are outside Electron's session.
   // Never attach the desktop capability to arbitrary task/asset URLs.
   const desktopToken = process.env.PRESENTON_DESKTOP_TOKEN;

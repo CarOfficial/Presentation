@@ -4,11 +4,12 @@ export const SUPPORTED_LOCALES = [
   { code: "en", label: "English", short: "EN", dir: "ltr" },
   { code: "de", label: "Deutsch", short: "DE", dir: "ltr" },
   { code: "ar", label: "العربية", short: "ع", dir: "rtl" },
+  { code: "fa", label: "فارسی", short: "فا", dir: "rtl" },
 ] as const;
 
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number]["code"];
 
-export const DEFAULT_LOCALE: AppLocale = "en";
+export const DEFAULT_LOCALE: AppLocale = "fa";
 
 const LANGUAGE_RANGE = /^([a-z]{1,8}(?:-[a-z0-9]{1,8})*)(?:\s*;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?$/i;
 
@@ -32,18 +33,9 @@ export function resolveLocale(
     return cookieLocale;
   }
 
-  const ranked = (acceptLanguage ?? "")
-    .split(",")
-    .flatMap((part) => {
-      const match = LANGUAGE_RANGE.exec(part.trim());
-      if (!match) return [];
-
-      const [, tag, weight = "1"] = match;
-      const locale = tag.toLowerCase().split("-")[0];
-      const quality = Number(weight);
-      return isAppLocale(locale) && quality > 0 ? [{ locale, quality }] : [];
-    })
-    .sort((a, b) => b.quality - a.quality);
-
-  return ranked[0]?.locale ?? DEFAULT_LOCALE;
+  // Personalised Persian-first UI: ignore the browser language and start in
+  // Persian (RTL). The language menu can still switch to another locale and
+  // stores the choice in the NEXT_LOCALE cookie.
+  void acceptLanguage;
+  return DEFAULT_LOCALE;
 }

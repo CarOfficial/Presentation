@@ -9,6 +9,7 @@ from pathvalidate import sanitize_filename
 from models.presentation_and_path import PresentationAndPath
 from utils.filename_utils import safe_export_basename
 from services.export_task_service import EXPORT_TASK_SERVICE
+from utils.pptx_rtl import apply_rtl_text
 from utils.runtime_limits import log_memory
 
 
@@ -63,6 +64,8 @@ async def export_presentation(
         fastapi_url=fastapi_url,
         cookie_header=cookie_header,
     )
+    if export_as == "pptx":
+        apply_rtl_text(export_result.path)
     log_memory(
         LOGGER,
         "presentation.export.finish",

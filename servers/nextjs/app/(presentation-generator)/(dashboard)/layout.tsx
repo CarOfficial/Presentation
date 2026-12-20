@@ -1,25 +1,25 @@
-import React from 'react'
-import DashboardSidebar from './Components/DashboardSidebar'
-import { normalizePresentationGenerationMode } from '@/utils/presentationGenerationMode'
-import { isCommunityEnabled } from '@/utils/community'
+import React from "react";
+
+import DashboardSidebar from "./Components/DashboardSidebar";
+import WorkspaceBackdrop from "@/components/workspace/WorkspaceBackdrop";
+import { normalizePresentationGenerationMode } from "@/utils/presentationGenerationMode";
+import { isCommunityEnabled } from "@/utils/community";
 
 const layout = ({ children }: { children: React.ReactNode }) => {
-    const presentationGenerationMode = normalizePresentationGenerationMode(
-        process.env.PRESENTATION_GENERATION_MODE,
-    )
+  const presentationGenerationMode = normalizePresentationGenerationMode(
+    process.env.PRESENTATION_GENERATION_MODE,
+  );
 
-    return (
-        <div className='flex pe-4 bg-white'>
-            <DashboardSidebar
-                showCommunity={isCommunityEnabled(process.env.PRESENTON_COMMUNITY_ENABLED)}
-                showTemplates={presentationGenerationMode !== "smart"}
-            />
-            <div className='w-full min-w-0'>
+  return (
+    <div className="relative flex min-h-screen pe-4">
+      <WorkspaceBackdrop />
+      <DashboardSidebar
+        showCommunity={isCommunityEnabled(process.env.PRESENTON_COMMUNITY_ENABLED)}
+        showTemplates={presentationGenerationMode !== "smart"}
+      />
+      <div className="relative z-10 w-full min-w-0">{children}</div>
+    </div>
+  );
+};
 
-                {children}
-            </div>
-        </div>
-    )
-}
-
-export default layout
+export default layout;

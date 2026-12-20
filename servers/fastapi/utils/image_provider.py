@@ -51,6 +51,14 @@ def is_open_webui_selected() -> bool:
     return ImageProvider.OPEN_WEBUI == get_selected_image_provider()
 
 
+def is_pollinations_selected() -> bool:
+    return ImageProvider.POLLINATIONS == get_selected_image_provider()
+
+
+def is_local_selected() -> bool:
+    return ImageProvider.LOCAL == get_selected_image_provider()
+
+
 def get_selected_image_provider() -> ImageProvider | None:
     """
     Get the selected image provider from environment variables.

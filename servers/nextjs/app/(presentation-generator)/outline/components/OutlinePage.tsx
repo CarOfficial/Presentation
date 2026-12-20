@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 
@@ -111,6 +112,7 @@ const scrollToPageTop = () => {
 };
 
 const OutlinePage: React.FC = () => {
+  const tOutline = useTranslations("workspace");
   const dispatch = useDispatch();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -366,7 +368,7 @@ const OutlinePage: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#FEFEFF]">
         <OutlineStandardHeader
-          title="Outline Generation"
+          title={tOutline("selectTemplate")}
           onBack={() => router.push("/dashboard")}
         />
         <EmptyStateView />
@@ -389,7 +391,11 @@ const OutlinePage: React.FC = () => {
       />
 
       <OutlineStandardHeader
-        title={isTemplateStage ? "Select Template" : "Outline Generation"}
+        title={
+          isTemplateStage
+            ? tOutline("selectTemplate")
+            : tOutline("outlineGeneration")
+        }
         onBack={() => {
           if (isTemplateStage) {
             router.push("/dashboard");

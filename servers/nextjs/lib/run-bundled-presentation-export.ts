@@ -182,6 +182,7 @@ async function runBundledPresentationExportLocked(params: {
     type: "export",
     url: pptUrl,
     format,
+    quality: "high",
     title: sanitizeFilename(title ?? "presentation"),
     fastapiUrl: fastapiUrl || undefined,
     cookieHeader: cookieHeader || undefined,

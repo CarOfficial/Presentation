@@ -216,6 +216,10 @@
         "font_url": "/vendor/fonts/sans_serif/sourcesans3/SourceSans3[wght].ttf"
     },
     {
+        "font_name": "Vazirmatn",
+        "font_url": "/vendor/fonts/sans_serif/vazirmatn/Vazirmatn[wght].ttf"
+    },
+    {
         "font_name": "Work Sans",
         "font_url": "/vendor/fonts/sans_serif/worksans/WorkSans[wght].ttf"
     },

@@ -8,6 +8,7 @@
     "templates": "Vorlagen",
     "community": "Community",
     "settings": "Einstellungen",
+    "github": "GitHub",
     "help": "Hilfe",
     "newPresentation": "Neue Präsentation",
     "new": "Neu"
@@ -519,6 +520,7 @@
       "exportHint": "Deine Präsentation wird exportiert. Das kann einen Moment dauern.",
       "exportComplete": "Export abgeschlossen",
       "exportDownloaded": "Deine {format}-Datei wurde heruntergeladen.",
+      "exportSavedTo": "Die exportierte Datei wurde unter {path} gespeichert.",
       "exportFailed": "Export fehlgeschlagen",
       "exportRetry": "Deine Präsentation konnte nicht exportiert werden. Bitte versuche es erneut.",
       "title": "Präsentationstitel",
@@ -924,7 +926,59 @@
         "checkModels": "Modelle abrufen",
         "checkingModels": "Modelle werden gesucht...",
         "noModels": "Es wurden keine Modelle gefunden. Du kannst oben weiterhin eine gültige Modell-ID oder einen Alias eingeben.",
-        "advancedSettings": "Erweiterte Einstellungen"
+        "advancedSettings": "Erweiterte Einstellungen",
+        "loadModelsFailedTitle": "Modelle konnten nicht geladen werden",
+        "connectOllamaFailedTitle": "Verbindung zu Ollama fehlgeschlagen",
+        "modelsListError": "Der Server konnte die {label}-Modelle nicht auflisten. Prüfe API-Schlüssel oder Endpunkt und versuche es erneut.",
+        "contactProviderError": "Beim Kontakt mit dem Anbieter ist ein Fehler aufgetreten. Prüfe dein Netzwerk und versuche es erneut.",
+        "manualModelHint": "Du kannst eine Modell-ID manuell eingeben."
+      },
+      "ollama": {
+        "urlLabel": "Ollama-URL",
+        "urlHint": "Für die Generierung erforderlich. Verwende {url} oder klicke auf Modelle prüfen, um localhost zu erkennen.",
+        "urlHintSimple": "Für die Generierung erforderlich. Verwende {url}.",
+        "checkModels": "Modelle prüfen",
+        "checkingModels": "Modelle werden geprüft...",
+        "chooseModel": "Ollama-Modell auswählen",
+        "selectModel": "Modell auswählen",
+        "searchModel": "Modell suchen...",
+        "noModelFound": "Kein Modell gefunden.",
+        "downloaded": "Heruntergeladen",
+        "availableInLibrary": "In der Bibliothek verfügbar",
+        "download": "Herunterladen",
+        "noModelsInstalled": "Ollama ist erreichbar, aber es sind keine Modelle installiert. Lade ein Modell in Ollama herunter und prüfe erneut.",
+        "connectedTitle": "Mit Ollama verbunden",
+        "connectedFound": "{count} heruntergeladene Modelle gefunden. {available} weitere sind in der Bibliothek verfügbar.",
+        "connectedReachable": "Ollama ist erreichbar. Wähle ein Modell aus der Bibliothek.",
+        "usingContainerTitle": "Lokales Ollama wird verwendet",
+        "usingContainerBody": "host.docker.internal hat nicht geantwortet; die Ollama-URL wurde auf localhost umgestellt.",
+        "usingContainerBodyFallback": "host.docker.internal hat nicht geantwortet; diese Prüfung nutzte localhost.",
+        "updatedUrlTitle": "Ollama-URL aktualisiert",
+        "updatedUrlBody": "Ollama-Prüfungen verwenden {url}.",
+        "connectErrorTitle": "Keine Verbindung zu Ollama",
+        "checkUrlError": "Prüfe die Ollama-URL und versuche es erneut.",
+        "experimental": "Experimentell",
+        "recommended": "Empfohlen",
+        "unknown": "Unbekannt",
+        "startingPull": "Download wird gestartet...",
+        "processing": "Verarbeitung...",
+        "downloading": "Wird heruntergeladen...",
+        "pullCompleteStatus": "Modell erfolgreich heruntergeladen!",
+        "modelDownloadedTitle": "Modell heruntergeladen",
+        "modelReady": "{model} ist einsatzbereit.",
+        "pullFailed": "Download fehlgeschlagen",
+        "unknownError": "Unbekannter Fehler",
+        "pullCancelled": "Download abgebrochen",
+        "cancelling": "Wird abgebrochen...",
+        "downloadCancelledTitle": "Download abgebrochen",
+        "downloadCompleteTitle": "Download abgeschlossen",
+        "downloadFailedTitle": "Download fehlgeschlagen",
+        "downloadingTitle": "{model} wird heruntergeladen",
+        "cancelledBody": "Der Download von {model} wurde abgebrochen.",
+        "cancel": "Abbrechen",
+        "close": "Schließen",
+        "cancelledBox": "Der Download wurde vor dem Abschluss abgebrochen.",
+        "downloadedSelected": "{model} wurde heruntergeladen und als aktives Modell ausgewählt."
       },
       "apiKeyLabels": {
         "openai": "OpenAI-API-Schlüssel",
@@ -975,6 +1029,7 @@
         "toggleTooltip": "Bilderstellung ein- oder ausschalten",
         "selectLabel": "Bildanbieter auswählen",
         "selectPlaceholder": "Bildanbieter auswählen",
+        "noKeyNeeded": "Kein API-Schlüssel nötig.",
         "quality": "Qualität auswählen",
         "qualityGpt2": "GPT Image 2: Qualität",
         "qualityGpt25": "GPT Image 2.5: Qualität",
@@ -987,7 +1042,9 @@
         "workflowPlaceholder": "Füge hier das JSON deines ComfyUI-Workflows ein. Wähle zum Exportieren in ComfyUI „Export (API)“.",
         "modelId": "Bildmodell-ID",
         "modelIdPlaceholder": "z. B. gpt-image-2, gpt-image-1",
-        "noModels": "Keine Modelle gefunden. Prüfe, ob deine Zugangsdaten gültig sind und der ausgewählte Anbieter erreichbar ist."
+        "noModels": "Keine Modelle gefunden. Prüfe, ob deine Zugangsdaten gültig sind und der ausgewählte Anbieter erreichbar ist.",
+        "localLabel": "Lokal",
+        "localDescription": "Bilder mit einem lokalen KI-Modell erzeugen, ohne API-Schlüssel, vollständig offline"
       },
       "webSearch": {
         "title": "Einstellungen für die Websuche",
@@ -1075,6 +1132,15 @@
         "hint": "Gefundene Modelle sind Vorschläge. Eigene Aliasse und anbieterspezifische Modell-IDs sind möglich."
       }
     },
+    "project": {
+      "label": "Open-Source-Projekt auf GitHub",
+      "description": "Presenton ist ein Open-Source-KI-Generator für Präsentationen. Sieh dir den Code an, melde Fehler und finde neue Versionen auf GitHub.",
+      "openSource": "Open Source",
+      "license": "MIT-Lizenz",
+      "repository": "Repository",
+      "issues": "Issues",
+      "releases": "Releases"
+    },
     "filterBy": "FILTERN NACH:",
     "selectProvider": "Anbieter auswählen",
     "textProvider": "Textanbieter",
@@ -1084,6 +1150,7 @@
     "preferences": "Voreinstellungen",
     "usageAnalytics": "Nutzungsanalyse",
     "admin": "Verwaltung",
-    "signOut": "Abmelden"
+    "signOut": "Abmelden",
+    "ollamaModelUnavailable": "Das ausgewählte Modell \"{model}\" ist unter {url} nicht verfügbar. Prüfe die Modelle und wähle ein verfügbares Modell."
   }
 }

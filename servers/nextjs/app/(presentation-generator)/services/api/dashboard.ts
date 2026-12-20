@@ -30,6 +30,10 @@ export interface PresentationResponse {
   components?: any;
   fonts?: any;
   slides: any[];
+  content?: string;
+  language?: string;
+  tone?: string;
+  verbosity?: string;
 }
 
 export class DashboardApi {

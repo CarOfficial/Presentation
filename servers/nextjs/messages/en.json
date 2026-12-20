@@ -8,6 +8,7 @@
     "templates": "Templates",
     "community": "Community",
     "settings": "Settings",
+    "github": "GitHub",
     "help": "Help",
     "newPresentation": "New presentation",
     "new": "New"
@@ -18,7 +19,7 @@
   },
   "admin": {
     "heading": "Administration",
-    "description": "Manage who can sign in and which clients can connect to Presenton.",
+    "description": "Manage who can sign in and which clients can connect to Smart Presenter.",
     "addUser": "Add user",
     "cancel": "Cancel",
     "generateApiKey": "Generate API key",
@@ -126,7 +127,7 @@
       "noKeysFiltered": "No API keys match your filters",
       "noKeys": "No API keys yet",
       "filteredBody": "Try another search or clear the filters to see all results.",
-      "usersBody": "Add a user to give them their own private Presenton workspace.",
+      "usersBody": "Add a user to give them their own private Smart Presenter workspace.",
       "keysBody": "Generate a key to connect a REST API or MCP client to a user’s workspace.",
       "clear": "Clear filters"
     },
@@ -200,7 +201,7 @@
     "viewsAria": "{count} views",
     "likesAria": "{count} likes",
     "aiSetup": "AI Setup",
-    "managed": "Presenton managed",
+    "managed": "Smart Presenter managed",
     "promptHeading": "Prompt",
     "promptHint": "Paste into the prompt field.",
     "copyPromptAria": "Copy example prompt",
@@ -270,7 +271,7 @@
     }
   },
   "auth": {
-    "secureInstance": "Secure instance",
+    "secureInstance": "Smart Presenter",
     "signInTitle": "Sign in to continue",
     "setupTitle": "Create your admin login",
     "setupDescription": "One-time setup for this deployment. You will use the same username and password on future visits.",
@@ -312,17 +313,17 @@
     }
   },
   "upload": {
-    "heroTitle": "Turn Ideas into Slides",
-    "heroSubtitle": "Turn prompts or documents into presentations with AI",
+    "heroTitle": "From your document to a brilliant deck",
+    "heroSubtitle": "Share a brief or attach Word, PDF, Excel and HTML files; get a complete, accurate, editable presentation with real tables and charts.",
     "communityDesign": "Community design",
     "header": {
-      "dashboardAria": "Presenton dashboard",
+      "dashboardAria": "Smart Presenter dashboard",
       "configureAria": "Configure AI providers",
-      "starAria": "Star Presenton on GitHub",
-      "discordAria": "Join Presenton on Discord",
+      "starAria": "Star Smart Presenter on GitHub",
+      "discordAria": "Join Smart Presenter on Discord",
       "star": "Star",
       "byok": "BYOK",
-      "presenton": "Presenton"
+      "presenton": "Smart Presenter"
     },
     "mode": {
       "label": "Presentation Mode",
@@ -358,8 +359,7 @@
       "advancedSettings": "Advanced settings",
       "closeAdvanced": "Close advanced settings",
       "standard": "Standard",
-      "smart": "Smart",
-      "closeAdvanced": "Close advanced settings"
+      "smart": "Smart"
     },
     "advanced": {
       "title": "Advanced Settings",
@@ -389,9 +389,82 @@
       }
     },
     "prompt": {
-      "label": "Presentation brief",
-      "placeholder": "Describe your topic, audience, and key points, or attach supporting documents.",
-      "removeReferenceAria": "Remove {label}"
+      "label": "Your presentation brief",
+      "placeholder": "e.g. Build a quarterly performance deck for the management meeting from this Excel file; keep tables and charts editable and generate beautiful images…",
+      "removeReferenceAria": "Remove {label}",
+      "hint": "Ctrl/⌘ + Enter to generate",
+      "aiBadge": "Presentation assistant",
+      "optional": "Optional"
+    },
+    "suggestions": {
+      "title": "Where should we start?",
+      "description": "Pick a manager-ready template to fill the brief above, then attach your document and tweak the wording.",
+      "badge": "For managers",
+      "guideButton": "How to write a prompt?",
+      "useLabel": "Use",
+      "selectedLabel": "Selected",
+      "items": [
+        {
+          "category": "Word & PDF",
+          "title": "Performance report from Word or PDF",
+          "prompt": "Attach the Word or PDF report and build a complete, accurate presentation for the management meeting; extract the executive summary, achievements, key metrics, challenges and recommended actions directly from the document. Render data tables as real, editable tables (not images) and comparison charts as real, editable charts. Generated images should be beautiful and consistent with the template, and the text should remain editable."
+        },
+        {
+          "category": "Excel & data",
+          "title": "Sales dashboard analysis from Excel",
+          "prompt": "Attach the Excel or CSV file and build a sales analysis deck using the exact numbers from the file; show the monthly trend, product share, regional comparison and best/worst performers. Every table must be a real editable table and every chart (column, line, pie) a real editable chart, not an image. Add an executive summary and management recommendations, with beautiful generated images for the cover and slides."
+        },
+        {
+          "category": "Annual report",
+          "title": "Annual report executive summary",
+          "prompt": "Attach the annual report (Word or PDF) and build a precise 10–12 slide executive summary for the board; extract key points, risks, opportunities and next-year outlook from the document. Use real editable tables for performance comparisons and real editable charts for trends, and pick beautiful generated imagery."
+        },
+        {
+          "category": "HTML & dashboards",
+          "title": "Presentation from an HTML dashboard",
+          "prompt": "Attach the HTML file (web report or dashboard) and turn its content into a tidy, complete deck for managers; preserve headings, metrics and tables accurately. Build real editable tables and real editable charts, generate beautiful topic-appropriate images and finish with a summary and action items."
+        },
+        {
+          "category": "Project management",
+          "title": "Project status report",
+          "prompt": "Attach the meeting minutes or project status report (Word or PDF) and build a project status presentation; cover progress, completed tasks, risks and next steps with accurate references to the document. Show the timeline and task status in a real editable table and progress trends in a real editable chart, add beautiful generated images and keep a formal, clear tone."
+        },
+        {
+          "category": "Sales & proposals",
+          "title": "Proposal and sales deck",
+          "prompt": "Attach the Word, PDF or Excel proposal or client data and build a persuasive, accurate deck for a sales meeting or tender; extract the client's needs, solution, benefits, pricing comparison and terms from the document. Make comparison and pricing tables real and editable, charts real and editable, generate beautiful professional images for each section and keep all text editable."
+        },
+        {
+          "category": "Government management",
+          "title": "Annual performance report for government agency",
+          "prompt": "Attach the annual performance report (Word or PDF) and build a comprehensive presentation for senior leadership; extract strategic objectives, KPI achievements, budget execution, organizational challenges, and next-year priorities. Use real editable tables for financial comparisons and real editable charts for performance trends. Keep a formal, structured tone suitable for government reporting."
+        },
+        {
+          "category": "Government management",
+          "title": "Strategic plan presentation for public sector",
+          "prompt": "Attach the strategic plan document and build a clear, structured presentation for stakeholders; cover vision, mission, strategic goals, initiatives, success indicators, resource allocation, and risk mitigation. Render tables as real editable tables and charts as real editable charts. Use professional imagery consistent with public sector branding."
+        },
+        {
+          "category": "Government management",
+          "title": "Budget execution and financial review",
+          "prompt": "Attach the budget execution report (Excel or PDF) and build a financial review deck for oversight bodies; show allocated vs. actual spending by program, variance analysis, revenue sources, expenditure breakdown, and compliance status. All tables and charts must be real and editable. Include executive summary with key findings and recommendations."
+        },
+        {
+          "category": "Government management",
+          "title": "Organizational restructuring proposal",
+          "prompt": "Attach the restructuring proposal document and build a presentation for decision-makers; cover current organizational chart, proposed changes, rationale, impact on services, workforce transition plan, cost implications, and implementation timeline. Use real editable tables for headcount comparisons and real editable charts for structural visualizations."
+        },
+        {
+          "category": "Government management",
+          "title": "Citizen services digital transformation report",
+          "prompt": "Attach the digital transformation report and build a presentation for leadership; cover current service channels, digital maturity assessment, target architecture, key initiatives, citizen satisfaction metrics, ROI analysis, and rollout roadmap. Render metrics as real editable tables and trends as real editable charts."
+        },
+        {
+          "category": "Government management",
+          "title": "Audit findings and corrective actions",
+          "prompt": "Attach the audit report (Word or PDF) and build a formal presentation for the audit committee; extract findings by category, severity ratings, root causes, recommended corrective actions, responsible units, and target dates. Use real editable tables for findings tracking and real editable charts for trend analysis. Maintain formal audit reporting tone."
+        }
+      ]
     },
     "attachments": {
       "listAria": "Attached files",
@@ -400,11 +473,16 @@
       "attach": "Attach files",
       "generateAria": "Generate presentation",
       "unsupportedTitle": "Some files are not supported",
-      "unsupportedBody": "Supported: Word, PowerPoint, spreadsheets, PDF/TXT, and image files.",
+      "unsupportedBody": "Supported: Word, PowerPoint, Excel, HTML, PDF, TXT and images.",
       "limitTitle": "Maximum file limit reached",
       "limitBody": "You can upload up to {count} documents only.",
       "selectedTitle": "Files selected",
-      "selectedBody": "{count, plural, one {# file has been added.} other {# files have been added.}}"
+      "selectedBody": "{count, plural, one {# file has been added.} other {# files have been added.}}",
+      "attachLong": "Attach document",
+      "dropActive": "Drop to add",
+      "supported": "Word · PDF · Excel · HTML · PowerPoint · text · images — up to 8 files",
+      "generate": "Generate presentation",
+      "badge": "Optional"
     },
     "guide": {
       "progress": "User guide · {current} of {total}",
@@ -420,6 +498,34 @@
       "designsDescription": "Search Community designs, preview them with the eye button, then choose Use. The menu also lets you reuse a prompt. Browse All opens the full community library.",
       "generateTitle": "Generate your presentation",
       "generateDescription": "Select the purple arrow, or press Command/Ctrl + Enter in your brief. Smart opens your generated presentation; Standard starts with an outline and template selection. Press ? on this page to reopen this guide."
+    },
+    "promptGuide": {
+      "progress": "Prompt guide · {current} of {total}",
+      "skip": "Skip",
+      "back": "Back",
+      "next": "Next",
+      "gotIt": "Got it",
+      "proTip": "💡 Pro tip",
+      "step1": {
+        "title": "Define your audience & purpose",
+        "description": "Start by clarifying who will see this presentation and what decision they need to make. A board deck differs from a team update.",
+        "tips": "Write: \"For the Minister's quarterly review — focus on KPI trends, budget variance, and risk mitigation.\""
+      },
+      "step2": {
+        "title": "Attach source documents",
+        "description": "Upload reports, spreadsheets, or PDFs. The AI extracts exact figures, tables, and charts — no hallucination, just your data.",
+        "tips": "Attach the Excel budget file and PDF annual report together. Reference them: \"Use slides 3–5 from the annual report for achievements.\""
+      },
+      "step3": {
+        "title": "Specify output requirements",
+        "description": "Tell the AI exactly what you need: slide count, chart types, table formatting, tone, language, and visual style.",
+        "tips": "Add: \"12 slides, real editable tables for financials, column charts for trends, formal Persian tone, B Nazanin font.\""
+      },
+      "step4": {
+        "title": "Iterate & refine",
+        "description": "Review the generated outline, then refine your prompt. Add constraints, reorder sections, or request specific visualizations.",
+        "tips": "Follow up with: \"Move risk analysis to slide 3, add a waterfall chart for budget variance, make executive summary punchier.\""
+      }
     },
     "notify": {
       "communityError": "Could not select the community design",
@@ -440,6 +546,21 @@
       "startingSmart": "Starting Smart presentation...",
       "generatingOutline": "Generating presentation outline...",
       "preparingOutline": "Preparing outline generation..."
+    },
+    "template": {
+      "title": "Deck template & design",
+      "description": "Pick the template you like; colours, fonts and slide layouts follow that template.",
+      "loading": "Loading templates...",
+      "defaultBadge": "Recommended"
+    },
+    "hero": {
+      "eyebrow": "AI presentation assistant for managers",
+      "titleLead": "From your document to a",
+      "titleHighlight": "brilliant deck",
+      "subtitle": "Share a brief or attach Word, PDF, Excel and HTML files; get a complete, accurate, editable presentation with real tables and charts.",
+      "badgeReal": "Real, editable tables & charts",
+      "badgeImages": "Beautiful generated images",
+      "badgeExport": "PPTX & PDF with right-to-left layout"
     }
   },
   "customTemplate": {
@@ -487,7 +608,7 @@
   },
   "loading": {
     "workspace": "Preparing your workspace...",
-    "app": "Loading Presenton...",
+    "app": "Loading Smart Presenter...",
     "aria": "Loading",
     "generic": "Loading...",
     "presentation": "Loading presentation",
@@ -520,6 +641,7 @@
       "exportHint": "Your presentation is being exported. This may take a moment.",
       "exportComplete": "Export complete",
       "exportDownloaded": "Your {format} file has been downloaded.",
+      "exportSavedTo": "The exported file was saved to {path}",
       "exportFailed": "Export failed",
       "exportRetry": "We are having trouble exporting your presentation. Please try again.",
       "title": "Presentation title",
@@ -539,7 +661,7 @@
       "onlyAiRegenerate": "Only AI-generated presentations can be regenerated",
       "undo": "Undo",
       "redo": "Redo",
-      "present": "Present",
+      "present": "Preview",
       "cancel": "Cancel",
       "confirmRegenerate": "Regenerate Presentation?",
       "regenerateWarning": "This will replace the current slides with a newly generated version and clear undo history. Your current edits may be lost.",
@@ -635,6 +757,20 @@
           "description": "Open this keyboard-shortcuts guide."
         }
       }
+    },
+    "preview": {
+      "backToEditor": "Back to editor",
+      "backToSlides": "Back to slides",
+      "previous": "Previous slide",
+      "next": "Next slide",
+      "of": "of",
+      "srSlideOf": "Slide {current} of {total}",
+      "layout": "Slide overview",
+      "notes": "Speaker note",
+      "exit": "Exit preview",
+      "hide": "Hide",
+      "speakerNote": "Speaker Note",
+      "addNotes": "Add notes in the editor"
     }
   },
   "chat": {
@@ -796,7 +932,7 @@
   "dashboard": {
     "heading": "Dashboard",
     "joinDiscord": "Join Discord",
-    "updateApp": "Update Presenton",
+    "updateApp": "Update Smart Presenter",
     "actions": "Actions",
     "createNew": "Create new Presentation",
     "createNewAria": "Create new presentation",
@@ -833,8 +969,8 @@
     },
     "card": {
       "unsupportedTitle": "Unsupported presentation",
-      "unsupportedBody": "This deck was created in an older Presenton version. Downgrade to a compatible version to open it.",
-      "unsupportedHint": "Unsupported in this version of Presenton",
+      "unsupportedBody": "This deck was created in an older Smart Presenter version. Downgrade to a compatible version to open it.",
+      "unsupportedHint": "Unsupported in this version of Smart Presenter",
       "previewUnavailable": "Preview unavailable",
       "duplicate": "Duplicate",
       "duplicating": "Duplicating...",
@@ -856,8 +992,8 @@
     "legacy": {
       "title": "Legacy Presentation",
       "deleteAll": "Delete all legacy presentations",
-      "notice": "These presentations were created in an older format and can't be opened in Presenton 0.9.2-beta.",
-      "download": "Download Presenton v0.8.10-beta to access them",
+      "notice": "These presentations were created in an older format and can't be opened in Smart Presenter 0.9.2-beta.",
+      "download": "Download Smart Presenter v0.8.10-beta to access them",
       "name": "Name",
       "createdOn": "Created on",
       "format": "Format",
@@ -871,7 +1007,9 @@
       "cancel": "Cancel",
       "delete": "Delete",
       "deleting": "Deleting..."
-    }
+    },
+    "subtitle": "Manage your decks, continue from history or start a fresh presentation.",
+    "eyebrow": "Manager workspace"
   },
   "settings": {
     "heading": "Settings",
@@ -894,11 +1032,11 @@
     },
     "providerRequired": {
       "title": "Choose a text provider to continue",
-      "body": "Presenton Cloud is disconnected. Select any text provider below and save the configuration before opening another page."
+      "body": "Smart Presenter Cloud is disconnected. Select any text provider below and save the configuration before opening another page."
     },
     "privacy": {
       "title": "Usage analytics",
-      "body": "Share anonymous usage data to help us improve Presenton. No personal information or presentation content is collected.",
+      "body": "Share anonymous usage data to help us improve Smart Presenter. No personal information or presentation content is collected.",
       "toggle": "Share anonymous usage data",
       "on": "Anonymous usage data is being shared.",
       "off": "Anonymous usage data is not being shared"
@@ -925,7 +1063,59 @@
         "checkModels": "Check models",
         "checkingModels": "Checking for models...",
         "noModels": "No models were discovered. You can still enter a valid model ID or alias manually above.",
-        "advancedSettings": "Advanced settings"
+        "advancedSettings": "Advanced settings",
+        "loadModelsFailedTitle": "Could not load models",
+        "connectOllamaFailedTitle": "Could not connect to Ollama",
+        "modelsListError": "The server could not list {label} models. Check your API key or endpoint and try again.",
+        "contactProviderError": "Something went wrong while contacting the provider. Check your network and try again.",
+        "manualModelHint": "You can enter a model ID manually."
+      },
+      "ollama": {
+        "urlLabel": "Ollama URL",
+        "urlHint": "Required for generation. Use {url}, or click Check models to detect localhost when Ollama runs on the same machine.",
+        "urlHintSimple": "Required for generation. Use {url}.",
+        "checkModels": "Check models",
+        "checkingModels": "Checking models...",
+        "chooseModel": "Choose an Ollama model",
+        "selectModel": "Select a model",
+        "searchModel": "Search model...",
+        "noModelFound": "No model found.",
+        "downloaded": "Downloaded",
+        "availableInLibrary": "Available in Library",
+        "download": "Download",
+        "noModelsInstalled": "Ollama is reachable, but no models are installed. Download a model in Ollama, then check again.",
+        "connectedTitle": "Connected to Ollama",
+        "connectedFound": "Found {count} downloaded model(s). {available} more are available in the library.",
+        "connectedReachable": "Ollama is reachable. Browse the library to download models.",
+        "usingContainerTitle": "Using local Ollama",
+        "usingContainerBody": "host.docker.internal did not respond, so the Ollama URL switched to localhost.",
+        "usingContainerBodyFallback": "host.docker.internal did not respond, so this check used localhost.",
+        "updatedUrlTitle": "Ollama URL updated",
+        "updatedUrlBody": "Using {url} for Ollama checks.",
+        "connectErrorTitle": "Could not connect to Ollama",
+        "checkUrlError": "Check the Ollama URL and try again.",
+        "experimental": "Experimental",
+        "recommended": "Recommended",
+        "unknown": "Unknown",
+        "startingPull": "Starting download...",
+        "processing": "Processing...",
+        "downloading": "Downloading...",
+        "pullCompleteStatus": "Model downloaded successfully!",
+        "modelDownloadedTitle": "Model downloaded",
+        "modelReady": "{model} is ready to use.",
+        "pullFailed": "Download failed",
+        "unknownError": "Unknown error",
+        "pullCancelled": "Download cancelled",
+        "cancelling": "Cancelling...",
+        "downloadCancelledTitle": "Download Cancelled",
+        "downloadCompleteTitle": "Download Complete",
+        "downloadFailedTitle": "Download Failed",
+        "downloadingTitle": "Downloading {model}",
+        "cancelledBody": "{model} download was cancelled.",
+        "cancel": "Cancel",
+        "close": "Close",
+        "cancelledBox": "Download was cancelled before completion.",
+        "downloadedSelected": "{model} has been downloaded and selected as your active model."
       },
       "apiKeyLabels": {
         "openai": "OpenAI API Key",
@@ -976,6 +1166,7 @@
         "toggleTooltip": "Enable/Disable Image Generation",
         "selectLabel": "Select Image Provider",
         "selectPlaceholder": "Select image provider",
+        "noKeyNeeded": "No API key needed.",
         "quality": "Select a quality",
         "qualityGpt2": "GPT Image 2 Quality",
         "qualityGpt25": "GPT Image 2.5 Quality",
@@ -988,7 +1179,9 @@
         "workflowPlaceholder": "Paste your ComfyUI workflow JSON here (export via \"Export (API)\" in ComfyUI)",
         "modelId": "Image model id",
         "modelIdPlaceholder": "e.g. gpt-image-2, gpt-image-1",
-        "noModels": "No models found. Please make sure your provider credentials are valid and the selected provider is reachable."
+        "noModels": "No models found. Please make sure your provider credentials are valid and the selected provider is reachable.",
+        "localLabel": "Local",
+        "localDescription": "Generate images with a local AI model, no API key, fully offline"
       },
       "webSearch": {
         "title": "Web Search Settings",
@@ -1076,6 +1269,15 @@
         "hint": "Discovered models are suggestions. Custom aliases and provider-specific model IDs are accepted."
       }
     },
+    "project": {
+      "label": "Open source project on GitHub",
+      "description": "Smart Presenter is an open source AI presentation generator. Follow the code, report issues, and get new releases on GitHub.",
+      "openSource": "Open source",
+      "license": "MIT License",
+      "repository": "Repository",
+      "issues": "Issues",
+      "releases": "Releases"
+    },
     "filterBy": "FILTER BY:",
     "selectProvider": "Select Provider",
     "textProvider": "Text Provider",
@@ -1085,6 +1287,100 @@
     "preferences": "Preferences",
     "usageAnalytics": "Usage Analytics",
     "admin": "Admin",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "ollamaModelUnavailable": "The selected model \"{model}\" is not available at {url}. Check models and select an available model."
+  },
+  "workspace": {
+    "brand": "Smart Presenter",
+    "brandSub": "Your everyday helpers",
+    "navAria": "Workspace sections",
+    "create": "Create",
+    "history": "History",
+    "dashboard": "Dashboard",
+    "templates": "Templates",
+    "backHome": "Back to home",
+    "backHomeAria": "Back to the Smart Hub home page",
+    "homeShort": "Home",
+    "signOut": "Sign out",
+    "recentTitle": "Recent work",
+    "recentSubtitle": "Presentations you created or edited recently",
+    "recentViewAll": "All history",
+    "recentEmptyTitle": "No presentations yet",
+    "recentEmptyBody": "Create your first presentation on this page; it will show up here so you can continue editing.",
+    "recentError": "Could not load recent work",
+    "recentRetry": "Try again",
+    "recentSlides": "{count, plural, one {# slide} other {# slides}}",
+    "tipsTitle": "What can I attach?",
+    "tipsBody": "Word, PDF, Excel, HTML, PowerPoint, text or images; the deck is built from your document's actual content.",
+    "tipRealTitle": "Real tables & charts",
+    "tipRealBody": "Tables and charts stay editable instead of being flattened to images.",
+    "tipImagesTitle": "Beautiful, matching images",
+    "tipImagesBody": "Cover and slide visuals are generated or picked to fit the topic.",
+    "tipExportTitle": "Editable exports",
+    "tipExportBody": "PPTX and PDF output with right-to-left layout and local fonts.",
+    "guideTitle": "Manager prompts",
+    "now": "just now",
+    "back": "Back",
+    "selectTemplate": "Choose a template",
+    "outlineGeneration": "Outline"
+  },
+  "history": {
+    "eyebrow": "Your work history",
+    "titleHighlight": "All your decks",
+    "titleRest": "at a glance",
+    "subtitle": "Find any presentation you created or edited, preview it, continue editing, duplicate or delete it — just like a chat with your assistant.",
+    "newPresentation": "New presentation",
+    "listAria": "Previous presentations",
+    "detailAria": "Selected presentation details",
+    "searchPlaceholder": "Search titles and prompts…",
+    "searchAria": "Search history",
+    "clearSearch": "Clear search",
+    "count": "{count, plural, one {# presentation saved} other {# presentations saved}}",
+    "resultsCount": "{count, plural, one {# result} other {# results}}",
+    "loading": "Loading history…",
+    "loadErrorTitle": "Could not load history",
+    "loadErrorBody": "The presentation service could not be reached. Try again in a moment.",
+    "retry": "Try again",
+    "emptyTitle": "No presentations yet",
+    "emptyBody": "Enter a prompt or attach a document on the create page to save your first presentation here.",
+    "emptyCta": "Create your first deck",
+    "noResultsTitle": "No matches",
+    "noResultsBody": "Try a different search or clear the query.",
+    "groups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Last 7 days",
+      "month": "Last 30 days",
+      "older": "Older"
+    },
+    "openAria": "Show “{title}”",
+    "slidesCount": "{count, plural, one {# slide} other {# slides}}",
+    "modeSmart": "Smart",
+    "modeStandard": "Standard",
+    "continueEditing": "Continue editing",
+    "untitled": "Untitled presentation",
+    "selectHintTitle": "Pick a presentation",
+    "selectHintBody": "Choose an item from the list to see its preview, details and continue-editing options.",
+    "deleteTitle": "Delete this presentation?",
+    "deleteBody": "“{title}” will be permanently deleted. This cannot be undone.",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleting": "Deleting…",
+    "deletedTitle": "Presentation deleted",
+    "deletedBody": "The presentation was removed from your history.",
+    "deleteErrorTitle": "Could not delete",
+    "deleteErrorBody": "Something went wrong while deleting the presentation.",
+    "duplicate": "Duplicate",
+    "duplicating": "Duplicating…",
+    "duplicatedTitle": "Presentation duplicated",
+    "duplicatedBody": "A fresh copy was added to the top of your history.",
+    "duplicateErrorTitle": "Could not duplicate",
+    "duplicateErrorBody": "Something went wrong while duplicating the presentation.",
+    "backToList": "Back to list",
+    "previewUnavailable": "Slide preview is not available for this presentation.",
+    "unsupportedPreview": "This presentation was created with an older version and has no preview.",
+    "editedAt": "Last edited: {time}",
+    "briefLabel": "Original brief",
+    "noBrief": "No brief was saved for this presentation; you can still continue editing it."
   }
 }

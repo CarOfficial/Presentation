@@ -1,0 +1,111 @@
+/* ==========================================================================
+   Saranjam Workspace theme for Presenton
+   Mirrors the landing hub at http://localhost:3000/ : warm cream canvas,
+   ambient indigo / amber / mint light, glass cards, violet + sunrise accents.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Vazirmatn UI";
+  src: url("/vendor/fonts/sans_serif/vazirmatn/VazirmatnUI-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn UI";
+  src: url("/vendor/fonts/sans_serif/vazirmatn/VazirmatnUI-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn UI";
+  src: url("/vendor/fonts/sans_serif/vazirmatn/VazirmatnUI-Bold.woff2") format("woff2");
+  font-weight: 600 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --ws-bg: #f7f5f0;
+  --ws-bg-soft: #fbf9f5;
+  --ws-ink: #0b1220;
+  --ws-ink-soft: #263146;
+  --ws-muted: #5f6b7e;
+  --ws-line: rgba(11, 18, 32, 0.075);
+  --ws-line-strong: rgba(11, 18, 32, 0.13);
+  --ws-card: rgba(255, 255, 255, 0.78);
+  --ws-card-solid: #ffffff;
+  --ws-accent: #f97316;
+  --ws-accent-2: #e11d48;
+  --ws-accent-soft: rgba(251, 146, 60, 0.16);
+  --ws-accent-ring: rgba(244, 63, 94, 0.26);
+  --ws-violet: #6d5efc;
+  --ws-violet-strong: #5146e5;
+  --ws-violet-soft: rgba(109, 94, 252, 0.12);
+  --ws-mint: #10b981;
+  --ws-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ws-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 26px 52px -30px rgba(15, 23, 42, 0.38), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --ws-shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 16px 36px -24px rgba(15, 23, 42, 0.32);
+  --ws-shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 34px 64px -28px rgba(244, 63, 94, 0.24), 0 14px 26px -14px rgba(15, 23, 42, 0.18);
+}
+
+/* ---- Base canvas ------------------------------------------------------- */
+
+body {
+  background-color: var(--ws-bg);
+  color: var(--ws-ink);
+  font-family: var(--font-persian);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: rgba(249, 115, 22, 0.22);
+  color: var(--ws-ink);
+}
+
+@keyframes ws-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-26px, 22px, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(18px, -18px, 0) scale(0.96);
+  }
+}
+
+
+@keyframes ws-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---- Reduced motion ---------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-orb,
+  .ws-rise {
+    animation: none !important;
+  }
+  .ws-lift,
+  .ws-suggestion,
+  .ws-pill,
+  .ws-btn-primary,
+  .ws-btn-dark {
+    transition: none !important;
+  }
+}

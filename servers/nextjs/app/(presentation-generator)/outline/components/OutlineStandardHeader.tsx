@@ -1,8 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { ArrowLeft, History, Home } from "lucide-react";
+
+import { HUB_URL } from "@/components/workspace/links";
 
 interface OutlineStandardHeaderProps {
   title: string;
@@ -12,38 +14,53 @@ interface OutlineStandardHeaderProps {
 const OutlineStandardHeader = ({
   title,
   onBack,
-}: OutlineStandardHeaderProps) => (
-  <header className="sticky top-0 z-[60] h-[68px] w-full border-b border-[#EDEEEF] bg-white font-syne">
-    <div className="flex h-full items-center justify-between px-6">
-      <div className="flex min-w-0 items-center gap-3">
-        <Link
-          href="/dashboard"
-          aria-label="Go to dashboard"
-          className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8]/30"
-        >
-          <Image
-            src="/logo-with-bg.png"
-            alt=""
-            width={32}
-            height={33}
-            className="h-[33px] w-[32px]"
-          />
-        </Link>
-        <h1 className="truncate text-base font-medium tracking-[0.16px] text-[#101323]">
-          {title}
-        </h1>
-      </div>
+}: OutlineStandardHeaderProps) => {
+  const t = useTranslations("workspace");
 
-      <button
-        type="button"
-        onClick={onBack}
-        className="flex shrink-0 items-center gap-2 text-xs font-semibold uppercase tracking-[0.96px] text-[#333333] transition-colors hover:text-[#7A5AF8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8]/30"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Back
-      </button>
-    </div>
-  </header>
-);
+  return (
+    <header className="sticky top-0 z-[60] h-[68px] w-full border-b border-[#0b1220]/[0.06] bg-white/85 font-syne backdrop-blur-xl">
+      <div className="flex h-full items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="truncate text-base font-semibold tracking-[0.16px] text-[#0b1220]">
+            {title}
+          </h1>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <a
+            href={HUB_URL}
+            className="ws-pill ws-focus !h-9"
+            aria-label={t("backHomeAria")}
+            title={t("backHome")}
+          >
+            <Home className="h-3.5 w-3.5 text-[#e11d48]" aria-hidden="true" />
+            <span className="hidden md:inline">{t("backHome")}</span>
+          </a>
+          <Link
+            href="/history"
+            prefetch={false}
+            className="ws-pill ws-focus !h-9"
+            aria-label={t("history")}
+            title={t("history")}
+          >
+            <History className="h-3.5 w-3.5 text-[#6d5efc]" aria-hidden="true" />
+            <span className="hidden md:inline">{t("history")}</span>
+          </Link>
+          <button
+            type="button"
+            onClick={onBack}
+            className="ws-btn-soft ws-focus !h-9 !px-3.5 !text-[11.5px]"
+          >
+            <ArrowLeft
+              className="h-3.5 w-3.5 rtl:rotate-180"
+              aria-hidden="true"
+            />
+            {t("back")}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};
 
 export default OutlineStandardHeader;

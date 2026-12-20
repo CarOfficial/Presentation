@@ -41,7 +41,9 @@ export default function GenerateUserGuide({ mode, communityEnabled }: { mode: Ge
     const previousOffset = target.style.outlineOffset;
     target.style.outline = "2px solid #7A5AF8";
     target.style.outlineOffset = "6px";
-    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    // Keep the target comfortably in view without pushing the page header
+    // off-screen on small phones when the target is already visible.
+    target.scrollIntoView({ behavior: "smooth", block: "nearest" });
     return () => { target.style.outline = previousOutline; target.style.outlineOffset = previousOffset; };
   }, [open, current.target]);
 
@@ -52,15 +54,15 @@ export default function GenerateUserGuide({ mode, communityEnabled }: { mode: Ge
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
-      <DialogContent overlayClassName="bg-black/15 backdrop-blur-none" className="top-auto bottom-4 max-w-[440px] translate-y-0 rounded-xl border-[#EDEEEF] bg-white p-6 font-syne sm:bottom-6">
-        <p className="text-xs text-[#7A5AF8]">{t("progress", { current: Math.min(step + 1, steps.length), total: steps.length })}</p>
-        <DialogTitle className="pe-4 text-lg text-[#191919]">{current.title}</DialogTitle>
-        <DialogDescription className="text-sm leading-6 text-[#666666]">{current.description}</DialogDescription>
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={close} className="text-xs text-[#808080] hover:text-[#191919]">{t("skip")}</button>
+      <DialogContent overlayClassName="bg-[#0b1220]/20 backdrop-blur-sm" className="ws-rise top-auto bottom-4 max-w-[440px] translate-y-0 rounded-3xl border border-[#0b1220]/10 bg-white/95 p-6 shadow-[0_30px_70px_-30px_rgba(15,23,42,0.45)] backdrop-blur-xl sm:bottom-6">
+        <p className="text-xs font-medium text-[#6d5efc]">{t("progress", { current: Math.min(step + 1, steps.length), total: steps.length })}</p>
+        <DialogTitle className="pe-4 text-lg font-semibold text-[#191919]">{current.title}</DialogTitle>
+        <DialogDescription className="text-sm leading-6 text-[#5b6475]">{current.description}</DialogDescription>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <button type="button" onClick={close} className="text-xs text-[#808080] transition-colors hover:text-[#191919]">{t("skip")}</button>
           <div className="flex gap-2">
-            {step > 0 && <Button variant="outline" onClick={() => setStep((value) => value - 1)}>{t("back")}</Button>}
-            <Button className="bg-[#7A5AF8] text-white hover:bg-[#6847E8]" onClick={() => step >= steps.length - 1 ? close() : setStep((value) => value + 1)}>{step >= steps.length - 1 ? t("getStarted") : t("next")}</Button>
+            {step > 0 && <Button variant="outline" className="ws-btn-soft !h-10 !px-4 text-xs" onClick={() => setStep((value) => value - 1)}>{t("back")}</Button>}
+            <Button className="ws-btn-primary !h-10 !px-5 text-xs" onClick={() => step >= steps.length - 1 ? close() : setStep((value) => value + 1)}>{step >= steps.length - 1 ? t("getStarted") : t("next")}</Button>
           </div>
         </div>
       </DialogContent>

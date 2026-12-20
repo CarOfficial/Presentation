@@ -1,6 +1,7 @@
 import asyncio
 import copy
 from datetime import datetime
+from html import unescape as html_unescape
 import json
 import logging
 import random
@@ -28,7 +29,9 @@ from enums.async_task_status import AsyncTaskStatus
 from enums.webhook_event import WebhookEvent
 from models.api_error_model import APIErrorModel
 from models.generate_presentation_request import GeneratePresentationRequest
+from models.image_prompt import ImagePrompt
 from models.presentation_and_path import PresentationPathAndEditPath
+from models.sql.image_asset import ImageAsset
 from models.presentation_from_template import EditPresentationRequest
 from models.presentation_outline_model import (
     PresentationOutlineModel,
@@ -70,7 +73,11 @@ from services.concurrent_service import CONCURRENT_SERVICE
 from models.sql.presentation import PresentationModel, PresentationVersion
 from models.sql.template_v2 import TemplateV2
 from models.sql.async_task import AsyncTaskModel
-from utils.asset_directory_utils import get_images_directory
+from utils.asset_directory_utils import (
+    filesystem_image_path_to_app_data_url,
+    get_images_directory,
+    normalize_slide_asset_url,
+)
 from utils.llm_calls.generate_presentation_structure import (
     generate_presentation_structure,
 )
@@ -1692,8 +1699,28 @@ async def create_presentation(
     web_search: Annotated[bool, Body()] = False,
     generation_mode: Annotated[Literal["standard", "smart"], Body()] = "standard",
     community_design_ids: Annotated[Optional[List[int]], Body()] = None,
+    template_id: Annotated[Optional[str], Body()] = None,
     sql_session: AsyncSession = Depends(get_async_session),
 ):
+
+    smart_template: Optional[TemplateV2] = None
+    if generation_mode == "smart" and template_id and template_id.strip():
+        smart_template = await sql_session.get(TemplateV2, template_id.strip())
+        if smart_template is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Template not found. Please use a valid template.",
+            )
+    smart_theme = None
+    smart_fonts = None
+    if smart_template is not None:
+        smart_theme = {
+            "name": smart_template.name,
+            "description": smart_template.description,
+            "data": smart_template.theme if isinstance(smart_template.theme, dict) else {},
+            "template_id": smart_template.id,
+        }
+        smart_fonts = _smart_template_fonts(smart_template)
 
     if n_slides is not None and n_slides < 1:
         raise HTTPException(
@@ -1757,6 +1784,8 @@ async def create_presentation(
         web_search=web_search,
         generation_mode=generation_mode,
         community_design_ids=normalized_community_ids or None,
+        theme=smart_theme,
+        fonts=smart_fonts,
     )
 
     sql_session.add(presentation)
@@ -1928,6 +1957,142 @@ async def prepare_presentation(
     return PresentationPrepareResponse(presentation_id=presentation.id)
 
 
+DEFAULT_SMART_TEMPLATE_ID = "modern-rtl"
+DEFAULT_SMART_FONTS: dict[str, str] = {
+    "B Nazanin": "/vendor/fonts/sans_serif/bnazanin/BNazanin-Regular.ttf"
+}
+_SMART_IMAGE_TAG_RE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+_SMART_IMAGE_ASPECT_SIZES: dict[str, tuple[float, float]] = {
+    "landscape": (1024.0, 576.0),
+    "portrait": (768.0, 1024.0),
+    "square": (800.0, 800.0),
+}
+
+
+def _smart_template_fonts(template: Optional[TemplateV2]) -> Optional[dict[str, str]]:
+    if template is None:
+        return None
+    theme = template.theme if isinstance(template.theme, dict) else {}
+    fonts = theme.get("fonts") if isinstance(theme.get("fonts"), dict) else {}
+    text_font = fonts.get("textFont") if isinstance(fonts.get("textFont"), dict) else {}
+    name = str(text_font.get("name") or "").strip()
+    url = str(text_font.get("url") or "").strip()
+    if name and url:
+        return {name: url}
+    return _extract_template_fonts_from_assets(template.assets)
+
+
+def _smart_template_design_context(template: Optional[TemplateV2]) -> str:
+    if template is None:
+        return ""
+    theme = template.theme if isinstance(template.theme, dict) else {}
+    colors = theme.get("colors") if isinstance(theme.get("colors"), dict) else {}
+    color_lines = [
+        f"  - {key}: {value}"
+        for key, value in colors.items()
+        if isinstance(value, str) and value.strip()
+    ]
+    fonts = _smart_template_fonts(template) or {}
+    font_family = next(iter(fonts.keys()), "B Nazanin")
+    layouts_payload = template.layouts if isinstance(template.layouts, dict) else {}
+    layouts = (
+        layouts_payload.get("layouts")
+        if isinstance(layouts_payload.get("layouts"), list)
+        else []
+    )
+    archetypes = [
+        f"  - {str(layout.get('id') or 'layout')}: {str(layout.get('description') or '').strip()}"
+        for layout in layouts
+        if isinstance(layout, dict) and str(layout.get("description") or "").strip()
+    ]
+    lines = [
+        f"Template: {template.name}",
+        str(template.description or "").strip(),
+        "Palette (use these exact colors):",
+        *(color_lines or ["  - background: #F8FAFC", "  - primary_text: #0F172A", "  - primary: #4F46E5"]),
+        f"Font family: {font_family}",
+    ]
+    if archetypes:
+        lines.append("Layout archetypes to adapt (do not copy verbatim):")
+        lines.extend(archetypes)
+    return "\n".join(line for line in lines if line)
+
+
+def _smart_image_attr(tag: str, name: str) -> str:
+    match = re.search(
+        rf"\b{re.escape(name)}\s*=\s*(?:\"([^\"]*)\"|'([^']*)')",
+        tag,
+        re.IGNORECASE,
+    )
+    if match is None:
+        return ""
+    return html_unescape(match.group(1) if match.group(1) is not None else match.group(2) or "")
+
+
+def _smart_image_with_src(tag: str, url: str) -> str:
+    cleaned = re.sub(
+        r"\s+data-image-(?:prompt|aspect)\s*=\s*(?:\"[^\"]*\"|'[^']*')",
+        "",
+        tag,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\s+src\s*=\s*(?:\"[^\"]*\"|'[^']*')",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    stripped = cleaned.rstrip()
+    closing = "/>" if stripped.endswith("/>") else ">"
+    body = stripped[: -len(closing)].rstrip()
+    return f'{body} src="{url}"{closing}'
+
+
+async def _materialize_smart_slide_images(
+    html: str,
+    image_generation_service: ImageGenerationService,
+) -> str:
+    """Generate local images for data-image-prompt placeholders in a Smart slide."""
+    tags = [
+        tag
+        for tag in _SMART_IMAGE_TAG_RE.findall(html)
+        if _smart_image_attr(tag, "data-image-prompt").strip()
+        and not _smart_image_attr(tag, "src").strip()
+    ]
+    if not tags:
+        return html
+    if image_generation_service.is_image_generation_disabled or not image_generation_service.image_gen_func:
+        return html
+    for tag in tags:
+        prompt = _smart_image_attr(tag, "data-image-prompt").strip()
+        aspect = _smart_image_attr(tag, "data-image-aspect").strip().lower()
+        width, height = _SMART_IMAGE_ASPECT_SIZES.get(
+            aspect, _SMART_IMAGE_ASPECT_SIZES["landscape"]
+        )
+        try:
+            generated = await image_generation_service.generate_image(
+                ImagePrompt(prompt=prompt, target_width=width, target_height=height)
+            )
+            if isinstance(generated, ImageAsset):
+                url = filesystem_image_path_to_app_data_url(generated.path)
+            else:
+                url = normalize_slide_asset_url(str(generated))
+            replacement = _smart_image_with_src(tag, url)
+        except Exception as exc:
+            safe_log_exception(
+                logger,
+                "Smart slide image generation failed: prompt=%s error=%s",
+                prompt[:100],
+                str(exc),
+            )
+            replacement = _smart_image_with_src(
+                tag, normalize_slide_asset_url("/static/images/placeholder.jpg")
+            )
+        html = html.replace(tag, replacement, 1)
+        print(f"[smart] slide image ready: {prompt[:80]}", flush=True)
+    return html
+
+
 async def stream_smart_presentation(
     presentation: PresentationModel,
     sql_session: AsyncSession,
@@ -1938,6 +2103,17 @@ async def stream_smart_presentation(
     async def inner():
         slide_count = requested_slide_count
         presentation.n_slides = slide_count
+        image_generation_service = ImageGenerationService(get_images_directory())
+        selected_template_id = (
+            presentation.theme.get("template_id")
+            if isinstance(presentation.theme, dict)
+            else None
+        ) or DEFAULT_SMART_TEMPLATE_ID
+        smart_template = await sql_session.get(TemplateV2, selected_template_id)
+        if smart_template is None and selected_template_id != DEFAULT_SMART_TEMPLATE_ID:
+            smart_template = await sql_session.get(TemplateV2, DEFAULT_SMART_TEMPLATE_ID)
+        template_design_context = _smart_template_design_context(smart_template)
+        template_fonts = _smart_template_fonts(smart_template)
         existing_slides = list(
             await sql_session.scalars(
                 select(SlideModel)
@@ -2024,9 +2200,9 @@ async def stream_smart_presentation(
         if len(source_context) > 90_000:
             source_context = source_context[:90_000]
 
-        presentation.fonts = presentation.fonts or reference_fonts or {
-            "Inter": "/vendor/fonts/sans_serif/inter/Inter[opsz,wght].ttf"
-        }
+        presentation.fonts = (
+            presentation.fonts or reference_fonts or template_fonts or DEFAULT_SMART_FONTS
+        )
         # Release the request session's read transaction before independent
         # checkpoint sessions begin writing (important for SQLite), while also
         # persisting the resolved slide count and fonts for reconnects.
@@ -2050,11 +2226,25 @@ async def stream_smart_presentation(
         streamed_slides: dict[int, SlideModel] = {
             slide.index: slide for slide in existing_slides
         }
+        materialized_html: dict[int, str] = {}
         generation_events: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
 
         async def emit_slide(index: int, slide: dict[str, str]) -> None:
             if index < 0 or index >= slide_count:
                 return
+            slide_html = slide["html"]
+            if any(
+                _smart_image_attr(tag, "data-image-prompt").strip()
+                and not _smart_image_attr(tag, "src").strip()
+                for tag in _SMART_IMAGE_TAG_RE.findall(slide_html)
+            ):
+                await generation_events.put(
+                    ("status", f"Generating images for slide {index + 1}")
+                )
+                slide_html = await _materialize_smart_slide_images(
+                    slide_html, image_generation_service
+                )
+            materialized_html[index] = slide_html
             streamed_slide = streamed_slides.get(index)
             if streamed_slide is None:
                 streamed_slide = SlideModel(
@@ -2063,13 +2253,13 @@ async def stream_smart_presentation(
                     layout="smart-html",
                     index=index,
                     content={"title": slide["title"]},
-                    html_content=slide["html"],
+                    html_content=slide_html,
                     speaker_note="",
                 )
                 streamed_slides[index] = streamed_slide
             else:
                 streamed_slide.content = {"title": slide["title"]}
-                streamed_slide.html_content = slide["html"]
+                streamed_slide.html_content = slide_html
                 streamed_slide.speaker_note = ""
 
             # Checkpoint before emitting. If the model later runs out of tokens
@@ -2092,16 +2282,16 @@ async def stream_smart_presentation(
                         layout_group="smart-html",
                         layout="smart-html",
                         index=index,
-                        content={"title": slide["title"]},
-                        html_content=slide["html"],
-                        speaker_note="",
-                    )
+                                            content={"title": slide["title"]},
+                    html_content=slide_html,
+                    speaker_note="",
+                )
                 else:
                     streamed_slide.id = checkpoint.id
                     checkpoint.layout_group = "smart-html"
                     checkpoint.layout = "smart-html"
                     checkpoint.content = {"title": slide["title"]}
-                    checkpoint.html_content = slide["html"]
+                    checkpoint.html_content = slide_html
                     checkpoint.speaker_note = ""
                 checkpoint_session.add(checkpoint)
                 checkpoint_presentation = await checkpoint_session.get(
@@ -2137,6 +2327,7 @@ async def stream_smart_presentation(
                 include_table_of_contents=presentation.include_table_of_contents,
                 source_context=source_context,
                 community_design_context=community_context,
+                template_design_context=template_design_context,
                 fonts=presentation.fonts,
                 existing_slides=[
                     {"html": slide.html_content or ""} for slide in existing_slides
@@ -2218,7 +2409,7 @@ async def stream_smart_presentation(
                 layout="smart-html",
                 index=index,
                 content={"title": slide["title"]},
-                html_content=slide["html"],
+                html_content=materialized_html.get(index, slide["html"]),
                 speaker_note="",
             )
             sql_session.add(recovered_slide)

@@ -76,6 +76,11 @@ const PDF_PRINT_STYLE = `
     overflow: hidden !important;
   }
 
+  #presentation-slides-wrapper .slide-export-inner,
+  #presentation-slides-wrapper .slide-export-inner * {
+    font-family: "B Nazanin", Tahoma, sans-serif !important;
+  }
+
   @media print {
     @page {
       size: 1280px 720px;
@@ -174,6 +179,11 @@ const PresentationPage = ({ presentation_id, exportCookie }: PresentationPagePro
   }, []);
 
   const fetchUserSlides = async () => {
+    // Every exported presentation should use the user's B Nazanin font, even
+    // for decks that were generated before it became the app default.
+    useFontLoader({
+      "B Nazanin": "/vendor/fonts/sans_serif/bnazanin/BNazanin-Regular.ttf",
+    });
     try {
       const data = effectiveExportCookie
         ? await fetchPresentationForExport(presentation_id, effectiveExportCookie)

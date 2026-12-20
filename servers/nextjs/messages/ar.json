@@ -8,6 +8,7 @@
     "templates": "القوالب",
     "community": "المجتمع",
     "settings": "الإعدادات",
+    "github": "GitHub",
     "help": "المساعدة",
     "newPresentation": "عرض تقديمي جديد",
     "new": "جديد"
@@ -358,8 +359,7 @@
       "advancedSettings": "إعدادات متقدمة",
       "closeAdvanced": "إغلاق الإعدادات المتقدمة",
       "standard": "قياسي",
-      "smart": "ذكي",
-      "closeAdvanced": "إغلاق الإعدادات المتقدمة"
+      "smart": "ذكي"
     },
     "advanced": {
       "title": "إعدادات متقدمة",
@@ -520,6 +520,7 @@
       "exportHint": "جارٍ تصدير عرضك التقديمي. قد يستغرق ذلك بعض الوقت.",
       "exportComplete": "اكتمل التصدير",
       "exportDownloaded": "تم تنزيل ملف {format}.",
+      "exportSavedTo": "تم حفظ الملف المصدَّر في {path}.",
       "exportFailed": "تعذّر التصدير",
       "exportRetry": "تعذّر تصدير عرضك التقديمي. يُرجى المحاولة مرة أخرى.",
       "title": "عنوان العرض التقديمي",
@@ -925,7 +926,59 @@
         "checkModels": "فحص النماذج",
         "checkingModels": "جارٍ فحص النماذج...",
         "noModels": "لم يُعثر على نماذج. يمكنك مع ذلك إدخال معرّف نموذج صالح أو اسم مستعار يدويًا أعلاه.",
-        "advancedSettings": "إعدادات متقدمة"
+        "advancedSettings": "إعدادات متقدمة",
+        "loadModelsFailedTitle": "تعذّر تحميل النماذج",
+        "connectOllamaFailedTitle": "تعذّر الاتصال بـ Ollama",
+        "modelsListError": "تعذّر على الخادم عرض نماذج {label}. تحقّق من مفتاح API أو العنوان وحاول مجددًا.",
+        "contactProviderError": "حدث خطأ أثناء الاتصال بالمزوّد. تحقّق من الشبكة وحاول مجددًا.",
+        "manualModelHint": "يمكنك إدخال معرّف النموذج يدويًا."
+      },
+      "ollama": {
+        "urlLabel": "عنوان Ollama",
+        "urlHint": "مطلوب للتوليد. استخدم {url}، أو اضغط فحص النماذج لاكتشاف localhost عند تشغيل Ollama على نفس الجهاز.",
+        "urlHintSimple": "مطلوب للتوليد. استخدم {url}.",
+        "checkModels": "فحص النماذج",
+        "checkingModels": "جارٍ فحص النماذج...",
+        "chooseModel": "اختر نموذج Ollama",
+        "selectModel": "اختر نموذجًا",
+        "searchModel": "ابحث عن نموذج...",
+        "noModelFound": "لم يتم العثور على نموذج.",
+        "downloaded": "تم تنزيله",
+        "availableInLibrary": "متاح في المكتبة",
+        "download": "تنزيل",
+        "noModelsInstalled": "Ollama متاح، لكن لا توجد نماذج مثبتة. نزّل نموذجًا في Ollama ثم افحص مجددًا.",
+        "connectedTitle": "تم الاتصال بـ Ollama",
+        "connectedFound": "تم العثور على {count} نموذج منزّل. يتوفر {available} آخر في المكتبة.",
+        "connectedReachable": "Ollama متاح. اختر نموذجًا من المكتبة لتنزيله.",
+        "usingContainerTitle": "استخدام Ollama المحلي",
+        "usingContainerBody": "لم يستجب host.docker.internal، لذا تغيّر عنوان Ollama إلى localhost.",
+        "usingContainerBodyFallback": "لم يستجب host.docker.internal، لذا استخدم هذا الفحص localhost.",
+        "updatedUrlTitle": "تم تحديث عنوان Ollama",
+        "updatedUrlBody": "تُستخدم {url} لفحوصات Ollama.",
+        "connectErrorTitle": "تعذّر الاتصال بـ Ollama",
+        "checkUrlError": "تحقق من عنوان Ollama وحاول مجددًا.",
+        "experimental": "تجريبي",
+        "recommended": "موصى به",
+        "unknown": "غير معروف",
+        "startingPull": "جارٍ بدء التنزيل...",
+        "processing": "جارٍ المعالجة...",
+        "downloading": "جارٍ التنزيل...",
+        "pullCompleteStatus": "تم تنزيل النموذج بنجاح!",
+        "modelDownloadedTitle": "تم تنزيل النموذج",
+        "modelReady": "{model} جاهز للاستخدام.",
+        "pullFailed": "فشل التنزيل",
+        "unknownError": "خطأ غير معروف",
+        "pullCancelled": "تم إلغاء التنزيل",
+        "cancelling": "جارٍ الإلغاء...",
+        "downloadCancelledTitle": "تم إلغاء التنزيل",
+        "downloadCompleteTitle": "اكتمل التنزيل",
+        "downloadFailedTitle": "فشل التنزيل",
+        "downloadingTitle": "جارٍ تنزيل {model}",
+        "cancelledBody": "تم إلغاء تنزيل {model}.",
+        "cancel": "إلغاء",
+        "close": "إغلاق",
+        "cancelledBox": "تم إلغاء التنزيل قبل اكتماله.",
+        "downloadedSelected": "تم تنزيل {model} واختياره كنموذج نشط."
       },
       "apiKeyLabels": {
         "openai": "مفتاح OpenAI API",
@@ -976,6 +1029,7 @@
         "toggleTooltip": "تفعيل/تعطيل إنشاء الصور",
         "selectLabel": "اختر مزوّد الصور",
         "selectPlaceholder": "اختر مزوّد الصور",
+        "noKeyNeeded": "لا حاجة إلى مفتاح API.",
         "quality": "اختر الجودة",
         "qualityGpt2": "جودة GPT Image 2",
         "qualityGpt25": "جودة GPT Image 2.5",
@@ -988,7 +1042,9 @@
         "workflowPlaceholder": "الصق JSON لسير عمل ComfyUI هنا (صدّره عبر \"Export (API)\" في ComfyUI)",
         "modelId": "معرّف نموذج الصور",
         "modelIdPlaceholder": "مثال: gpt-image-2, gpt-image-1",
-        "noModels": "لم يُعثر على نماذج. تأكد من صحة بيانات اعتماد مزوّدك ومن إمكانية الوصول إلى المزوّد المحدد."
+        "noModels": "لم يُعثر على نماذج. تأكد من صحة بيانات اعتماد مزوّدك ومن إمكانية الوصول إلى المزوّد المحدد.",
+        "localLabel": "محلي",
+        "localDescription": "توليد الصور بنموذج ذكاء اصطناعي محلي، بدون مفتاح API ومن دون إنترنت"
       },
       "webSearch": {
         "title": "إعدادات البحث على الويب",
@@ -1076,6 +1132,15 @@
         "hint": "النماذج المكتشفة اقتراحات. تُقبل الأسماء المستعارة المخصصة ومعرّفات النماذج الخاصة بالمزوّد."
       }
     },
+    "project": {
+      "label": "مشروع مفتوح المصدر على GitHub",
+      "description": "Presenton أداة مفتوحة المصدر لإنشاء العروض التقديمية بالذكاء الاصطناعي. شاهد الكود وأبلِغ عن المشكلات واحصل على الإصدارات الجديدة من GitHub.",
+      "openSource": "مفتوح المصدر",
+      "license": "رخصة MIT",
+      "repository": "المستودع",
+      "issues": "المشكلات",
+      "releases": "الإصدارات"
+    },
     "filterBy": "تصفية حسب:",
     "selectProvider": "اختر المزوّد",
     "textProvider": "مزوّد النصوص",
@@ -1085,6 +1150,7 @@
     "preferences": "التفضيلات",
     "usageAnalytics": "تحليلات الاستخدام",
     "admin": "المشرف",
-    "signOut": "تسجيل الخروج"
+    "signOut": "تسجيل الخروج",
+    "ollamaModelUnavailable": "النموذج المحدد \"{model}\" غير متاح على {url}. افحص النماذج واختر نموذجًا متاحًا."
   }
 }

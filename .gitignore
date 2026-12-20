@@ -36,3 +36,9 @@ servers/fastapi/fastembed_cache/
 servers/fastapi/*.egg-info/
 pptxcollection/
 .impeccable
+# Local models and runtime data (not for git)
+models/
+app_data/
+temp/
+out/
+.cache/

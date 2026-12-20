@@ -70,7 +70,9 @@ const PresentonMode = ({
     const router = useRouter();
     const userConfigState = useSelector((state: RootState) => state.userConfig);
     const [openProviderSelect, setOpenProviderSelect] = useState(false);
-    const [textProviderTab, setTextProviderTab] = useState<TextProviderTab>("chatgpt");
+    const [textProviderTab, setTextProviderTab] = useState<TextProviderTab>(() =>
+        getTextProviderTab(userConfigState.llm_config.LLM)
+    );
 
     const [showApiKey, setShowApiKey] = useState(false);
     const [deepseekAdvancedOpen, setDeepseekAdvancedOpen] = useState(() =>
@@ -1048,6 +1050,12 @@ const PresentonMode = ({
             ...stepProps,
         });
     }, [providerStep]);
+
+    useEffect(() => {
+        if (!llmConfig.LLM) return;
+        const matchingTab = getTextProviderTab(llmConfig.LLM);
+        setTextProviderTab(prev => (prev === matchingTab ? prev : matchingTab));
+    }, [llmConfig.LLM]);
 
     useEffect(() => {
         const nextProvider =

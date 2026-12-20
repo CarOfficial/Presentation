@@ -96,7 +96,9 @@ def get_system_prompt(
     )
 
     title_slide_instruction = (
-        "Include presenter name in first slide."
+        "The first slide is the title slide. Put only the presentation title and a "
+        "short overview on it. Never invent or add a presenter name, organization, "
+        "event name, or date unless the user explicitly supplied it."
         if include_title_slide
         else "Do not include presenter name in any slides."
     )
@@ -144,7 +146,7 @@ def get_system_prompt(
         "outline in exactly that language, even if Content asks for a different language.\n"
         "Generate flow based on user **content** and use **context** just for reference.\n"
         f"{DIRECT_CONTENT_VOICE_RULES}\n"
-        "Presentation title should be plain text, not markdown. It should be a concise title for the presentation.\n"
+        "Presentation title should be plain text, not markdown. It must be a short, accurate, attractive title of at most 8 words, never a full sentence or a definition.\n"
         "Each slide content should contain the content for that slide.\n"
         f"Never generate more than {MAX_NUMBER_OF_SLIDES} slide outlines, even if the user asks for more. "
         f"Each slide outline must be {MAX_OUTLINE_CONTENT_WORDS} words or fewer.\n"
@@ -164,6 +166,8 @@ def get_system_prompt(
         "Build a coherent narrative from the introduction through the conclusion.\n"
         "Vary audience-facing content structures where appropriate, using bullets, comparisons, chronological facts, tables, or metrics.\n"
         "Use concrete facts, examples, and numbers when supported by the provided content/context.\n"
+        "Write like a world-class presenter: every slide must teach something specific and valuable, not generic filler. Prefer accurate, well-established facts and correct definitions over vague or doubtful claims. Mention real examples and, when possible, real figures.\n"
+        "For RTL slide languages (Persian, Arabic and similar): keep every slide title short (at most five words) so it fits the slide layout; keep technology, product and framework names in their original Latin spelling (Node.js, Next.js, Express, PostgreSQL, Redis, RabbitMQ, S3) instead of transliterating them; write correct standard spelling with Persian digits for numbers; and keep each supplied fact (name, number, percentage) unchanged.\n"
         "Include numerical data, tables or code if required or asked by the user.\n"
         "If 'auto-detect' is used, figure it out from the content/context.\n"
         f"{title_slide_instruction}\n"

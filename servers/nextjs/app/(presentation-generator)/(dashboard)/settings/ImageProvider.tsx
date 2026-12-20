@@ -189,7 +189,9 @@ const ImageProvider = ({ llmConfig, setLlmConfig }: { llmConfig: LLMConfig, setL
                                                         <div className="flex gap-3 items-center">
                                                             <span className="text-sm font-medium text-gray-900">
                                                                 {llmConfig.IMAGE_PROVIDER
-                                                                    ? IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER]?.label || llmConfig.IMAGE_PROVIDER
+                                                                    ? llmConfig.IMAGE_PROVIDER === 'local'
+                                                                        ? t('image.localLabel')
+                                                                        : IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER]?.label || llmConfig.IMAGE_PROVIDER
                                                                     : t('image.selectPlaceholder')}
                                                             </span>
                                                         </div>
@@ -226,11 +228,11 @@ const ImageProvider = ({ llmConfig, setLlmConfig }: { llmConfig: LLMConfig, setL
                                                                             <div className="flex flex-col space-y-1 flex-1">
                                                                                 <div className="flex items-center justify-between gap-2">
                                                                                     <span className="text-sm font-medium text-gray-900 capitalize">
-                                                                                        {provider.label}
+                                                                                        {provider.value === 'local' ? t('image.localLabel') : provider.label}
                                                                                     </span>
                                                                                 </div>
                                                                                 <span className="text-xs text-gray-600 leading-relaxed">
-                                                                                    {provider.description}
+                                                                                    {provider.value === 'local' ? t('image.localDescription') : provider.description}
                                                                                 </span>
                                                                             </div>
                                                                         </div>
@@ -328,6 +330,22 @@ const ImageProvider = ({ llmConfig, setLlmConfig }: { llmConfig: LLMConfig, setL
                                                             </div>
                                                         </div>
                                                     </div>
+                                                );
+                                            }
+
+                                            if (provider.value === "pollinations") {
+                                                return (
+                                                    <p className="w-[205px] text-sm text-gray-600">
+                                                        {t('image.noKeyNeeded')}
+                                                    </p>
+                                                );
+                                            }
+
+                                            if (provider.value === "local") {
+                                                return (
+                                                    <p className="w-[205px] text-sm text-gray-600">
+                                                        {t('image.noKeyNeeded')}
+                                                    </p>
                                                 );
                                             }
 

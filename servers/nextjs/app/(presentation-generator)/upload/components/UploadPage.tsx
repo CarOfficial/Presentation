@@ -22,8 +22,8 @@ import SupportingDoc from "./SupportingDoc";
 import { notify } from "@/components/ui/sonner";
 import { PresentationGenerationApi } from "../../services/api/presentation-generation";
 import { OverlayLoader } from "@/components/ui/overlay-loader";
-import Wrapper from "@/components/Wrapper";
 import { setPptGenUploadState } from "@/store/slices/presentationGenUpload";
+import { Sparkles } from "lucide-react";
 import { trackEvent, MixpanelEvent } from "@/utils/mixpanel";
 import { sanitizeAnalyticsError } from "@/utils/analytics";
 import { ConfigurationSelects } from "./ConfigurationSelects";
@@ -31,7 +31,7 @@ import { RootState } from "@/store/store";
 import { ImagesApi } from "../../services/api/images";
 import GenerationModeDialog from "./GenerationModeDialog";
 import GenerateUserGuide from "./GenerateUserGuide";
-import Image from "next/image";
+import PromptWritingGuide from "./PromptWritingGuide";
 import { LLMConfig } from "@/types/llm_config";
 import {
   clampSlideCountValue,
@@ -44,6 +44,8 @@ import {
   isGenerationModeAvailable,
 } from "@/utils/presentationGenerationMode";
 import CommunityReferencePicker from "./CommunityReferencePicker";
+import SmartTemplatePicker from "./SmartTemplatePicker";
+import SuggestedPrompts from "./SuggestedPrompts";
 import {
   CommunityPresentationApi,
   type CommunityPresentation,
@@ -53,10 +55,11 @@ const STOCK_IMAGE_PROVIDERS = new Set(["pexels", "pixabay"]);
 const FILE_TYPE_WORD = new Set([".doc", ".docx", ".docm", ".odt", ".rtf"]);
 const FILE_TYPE_PRESENTATION = new Set([".ppt", ".pptx", ".pptm", ".odp"]);
 const FILE_TYPE_SPREADSHEET = new Set([".xls", ".xlsx", ".xlsm", ".ods", ".csv", ".tsv"]);
+const FILE_TYPE_HTML = new Set([".html", ".htm"]);
 const FILE_TYPE_IMAGE = new Set([".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff", ".webp"]);
 const FILE_MIME_IMAGE = new Set(["image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff", "image/webp"]);
 const FILE_TYPE_PDF = new Set([".pdf"]);
-const FILE_TYPE_TEXT = new Set([".txt"]);
+const FILE_TYPE_TEXT = new Set([".txt", ".md"]);
 // Types for loading state
 interface LoadingState {
   isLoading: boolean;
@@ -78,8 +81,9 @@ const getFileCategory = (file: File): string => {
   if (FILE_TYPE_PRESENTATION.has(extension)) return "presentation";
   if (FILE_TYPE_SPREADSHEET.has(extension)) return "spreadsheet";
   if (FILE_TYPE_IMAGE.has(extension) || FILE_MIME_IMAGE.has((file.type || "").toLowerCase())) return "image";
+  if (FILE_TYPE_HTML.has(extension) || file.type === "text/html") return "html";
   if (FILE_TYPE_PDF.has(extension) || file.type === "application/pdf") return "pdf";
-  if (FILE_TYPE_TEXT.has(extension) || file.type === "text/plain") return "text";
+  if (FILE_TYPE_TEXT.has(extension) || file.type === "text/plain" || file.type === "text/markdown") return "text";
   return "other";
 };
 
@@ -162,6 +166,9 @@ const UploadPage = ({
 
   const [modeDialogOpen, setModeDialogOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
+    null
+  );
   const [communityReference, setCommunityReference] =
     useState<CommunityPresentation | null>(null);
   const [generationMode, setGenerationMode] = useState<GenerationMode>(() =>
@@ -315,6 +322,9 @@ const UploadPage = ({
     }
 
     const params = new URLSearchParams({ id: presentationId });
+    if (selectedTemplateId) {
+      params.set("template", selectedTemplateId);
+    }
     return `/outline?${params.toString()}`;
   };
 
@@ -503,6 +513,7 @@ const UploadPage = ({
         communityEnabled && generationMode === "smart" && communityReference
           ? [communityReference.id]
           : undefined,
+      template_id: generationMode === "smart" ? selectedTemplateId : undefined,
     });
 
     dispatch(setPptGenUploadState({
@@ -566,6 +577,7 @@ const UploadPage = ({
         communityEnabled && generationMode === "smart" && communityReference
           ? [communityReference.id]
           : undefined,
+      template_id: generationMode === "smart" ? selectedTemplateId : undefined,
     });
 
     dispatch(setPptGenUploadState({
@@ -610,8 +622,9 @@ const UploadPage = ({
   };
 
   return (
-    <Wrapper className="w-full pb-10">
+    <div className="w-full">
       <GenerateUserGuide mode={generationMode} communityEnabled={communityEnabled} />
+      <PromptWritingGuide />
       <OverlayLoader
         show={loadingState.isLoading}
         text={loadingState.message}
@@ -625,18 +638,38 @@ const UploadPage = ({
         onSelect={handleGenerationModeChange}
         availableMode={presentationGenerationMode}
       />
-      <div className="mx-auto max-w-[742px] space-y-[14px] px-4">
-        <div data-generate-guide="setup" className="motion-enter motion-delay-1 flex min-h-[62px] w-full flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col gap-2">
-            <button type="button" onClick={() => setModeDialogOpen(true)} className="inline-flex items-center gap-1.5 self-start font-syne text-[13px] leading-[18px] text-[#4C4C4C] hover:text-[#7A5AF8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8]">
-              <Image src="/generate/mode-info.svg" alt="" width={16} height={16} />
+      <div className="space-y-4">
+        <div data-generate-guide="setup" className="motion-enter motion-delay-1 flex w-full flex-col gap-3 rounded-[22px] border border-[#0b1220]/[0.06] bg-white/65 px-3.5 py-3 shadow-[0_16px_36px_-28px_rgba(15,23,42,0.38)] backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setModeDialogOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#0b1220]/[0.07] bg-white/85 px-3.5 font-syne text-[12px] font-semibold text-[#263146] transition-colors hover:border-[#f97316]/35 hover:bg-white hover:text-[#0b1220] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316]/50"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#e11d48]" aria-hidden="true" />
               {t("mode.label")}
-              <Image src="/generate/mode-arrow.svg" alt="" width={14} height={14} />
             </button>
-            <div role="group" aria-label={t("mode.groupAria")} data-selection={generationMode === "standard" ? "1" : "0"} className="motion-segments inline-flex h-9 w-[188px] items-center rounded-xl border border-[#EDEEEF] bg-white p-1 font-manrope text-[13px] font-medium text-[#191919] [--motion-segment-inset:4px]">
-              <span aria-hidden="true" className="motion-segment-indicator rounded-lg bg-[#F6F6F9]" />
+            <div
+              role="group"
+              aria-label={t("mode.groupAria")}
+              data-selection={generationMode === "standard" ? "1" : "0"}
+              className="motion-segments inline-flex h-9 w-[196px] items-center rounded-full border border-[#0b1220]/[0.07] bg-white/85 p-1 font-syne text-[12.5px] font-semibold text-[#263146] [--motion-segment-inset:4px]"
+            >
+              <span
+                aria-hidden="true"
+                className="motion-segment-indicator rounded-full [background-image:linear-gradient(270deg,#1e1b4b,#4338ca,#7c3aed)] shadow-[0_8px_16px_-10px_rgba(67,56,202,0.8)]"
+              />
               {(["smart", "standard"] as const).map((mode) => (
-                <button key={mode} type="button" aria-pressed={generationMode === mode} disabled={!isGenerationModeAvailable(presentationGenerationMode, mode)} onClick={() => handleGenerationModeChange(mode)} className={`h-7 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] disabled:cursor-not-allowed disabled:opacity-40 ${generationMode === mode ? "" : "hover:bg-[#FAFAFC]"}`}>
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={generationMode === mode}
+                  disabled={!isGenerationModeAvailable(presentationGenerationMode, mode)}
+                  onClick={() => handleGenerationModeChange(mode)}
+                  className={`relative z-10 h-7 flex-1 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316]/60 disabled:cursor-not-allowed disabled:opacity-40 ${
+                    generationMode === mode ? "text-white" : "text-[#5f6b7e] hover:text-[#0b1220]"
+                  }`}
+                >
                   {mode === "smart" ? t("mode.smart") : t("mode.standard")}
                 </button>
               ))}
@@ -675,10 +708,24 @@ const UploadPage = ({
         />
         </div>
 
+        <div className="motion-enter motion-delay-2">
+          <SuggestedPrompts
+            currentPrompt={config.prompt}
+            onSelect={(prompt) => handleConfigChange("prompt", prompt)}
+          />
+        </div>
+
+        <div data-generate-guide="template" className="motion-enter motion-delay-2">
+          <SmartTemplatePicker
+            selectedTemplateId={selectedTemplateId}
+            onSelect={setSelectedTemplateId}
+          />
+        </div>
+
       </div>
 
       {communityEnabled && generationMode === "smart" && (
-        <div data-generate-guide="designs" className="motion-fade motion-delay-3 mt-[92px] px-4 sm:px-6 lg:px-[81px]">
+        <div data-generate-guide="designs" className="motion-fade motion-delay-3 mt-10">
           <CommunityReferencePicker
             selectedId={communityReference?.id ?? null}
             onUsePrompt={(prompt) => handleConfigChange("prompt", prompt)}
@@ -688,7 +735,7 @@ const UploadPage = ({
           />
         </div>
       )}
-    </Wrapper>
+    </div>
   );
 };
 

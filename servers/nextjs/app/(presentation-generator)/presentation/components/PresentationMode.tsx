@@ -2,11 +2,13 @@
 
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
   ScreenShareOff,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Slide } from "../../types/slide";
 import SlideScale from "../../components/PresentationRender";
@@ -213,6 +215,7 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
   onExit,
   onSlideChange,
 }) => {
+  const t = useTranslations("editor.preview");
   const rootRef = useRef<HTMLDivElement>(null);
   const hideChromeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showSpeakerNotes, setShowSpeakerNotes] = useState(false);
@@ -241,14 +244,16 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
 
   const scheduleChromeHide = useCallback(() => {
     clearChromeTimer();
-    if (showSlideGrid || notesPanelOpen) {
+    // Keep the controls visible in windowed preview so users always see
+    // how to go back or change slides. Auto-hide only in fullscreen.
+    if (!isFullscreen || showSlideGrid || notesPanelOpen) {
       setChromeVisible(true);
       return;
     }
     hideChromeTimerRef.current = setTimeout(() => {
       setChromeVisible(false);
     }, CHROME_HIDE_MS);
-  }, [clearChromeTimer, notesPanelOpen, showSlideGrid]);
+  }, [clearChromeTimer, isFullscreen, notesPanelOpen, showSlideGrid]);
 
   const revealChrome = useCallback(() => {
     setChromeVisible(true);
@@ -404,8 +409,22 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
       onMouseMove={revealChrome}
     >
       <span className="sr-only">
-        Slide {activeSlideIndex + 1} of {slideCount}
+        {t("srSlideOf", { current: activeSlideIndex + 1, total: slideCount })}
       </span>
+
+      {!showSlideGrid ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onExit();
+          }}
+          className="presentation-controls absolute start-4 top-4 z-50 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/65 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur transition-colors hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8]"
+        >
+          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+          {t("backToEditor")}
+        </button>
+      ) : null}
 
       {showSlideGrid ? (
         <div className="absolute inset-0 overflow-hidden bg-black">
@@ -417,7 +436,7 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
               setShowSlideGrid(false);
             }}
           >
-            Back
+            {t("backToSlides")}
           </button>
           <div className="absolute inset-0 overflow-y-auto px-5 pb-14 pt-[88px] sm:px-[49px] sm:pt-[96px]">
             <div
@@ -499,7 +518,7 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
             <div className="flex flex-1 items-center justify-between px-5 sm:px-9">
               <div className="flex items-center gap-[26px]">
                 <PresentationIconButton
-                  title="Previous slide"
+                  title={t("previous")}
                   disabled={activeSlideIndex === 0}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -515,11 +534,11 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
                   aria-atomic="true"
                 >
                   <span>{activeSlideIndex + 1}</span>
-                  <span>of</span>
+                  <span>{t("of")}</span>
                   <span>{slideCount}</span>
                 </div>
                 <PresentationIconButton
-                  title="Next slide"
+                  title={t("next")}
                   disabled={activeSlideIndex === slideCount - 1}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -531,7 +550,7 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
               </div>
               <div className="flex items-center gap-[26px]">
                 <PresentationIconButton
-                  title="Layout preview"
+                  title={t("layout")}
                   active={showSlideGrid}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -542,7 +561,7 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
                   <LayoutGrid className="size-[18px]" strokeWidth={2} />
                 </PresentationIconButton>
                 <PresentationIconButton
-                  title="Speaker note"
+                  title={t("notes")}
                   active={notesPanelOpen}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -552,7 +571,7 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
                   <SpeakerNoteIcon className="size-[18px]" />
                 </PresentationIconButton>
                 <PresentationIconButton
-                  title="Exit presentation"
+                  title={t("exit")}
                   onClick={(event) => {
                     event.stopPropagation();
                     onExit();
@@ -574,13 +593,13 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
                   setShowSpeakerNotes(false);
                 }}
               >
-                Hide
+                {t("hide")}
               </button>
               <div className="mx-auto mt-[105px] flex w-[262px] max-w-[calc(100%-40px)] flex-col items-start gap-6">
                 <div className="flex items-center gap-2">
                   <SpeakerNoteIcon className="size-5 text-white" />
                   <h2 className="text-[16px] font-medium leading-none tracking-[-0.16px] text-white">
-                    Speaker Note
+                    {t("speakerNote")}
                   </h2>
                 </div>
                 <div className="w-full">
@@ -595,7 +614,7 @@ const PresentationMode: React.FC<PresentationModeProps> = ({
                       currentSpeakerNote && "mt-6"
                     )}
                   >
-                    Add notes in the editor
+                    {t("addNotes")}
                   </p>
                 </div>
               </div>

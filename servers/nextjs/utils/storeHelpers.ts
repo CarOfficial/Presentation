@@ -104,7 +104,106 @@ export const normalizeLLMConfig = (llmConfig: LLMConfig): LLMConfig => {
 /**
  * Returns a user-facing validation message, or null when the config is valid.
  */
-export const getLLMConfigValidationError = (
+const LLM_VALIDATION_FA: Record<string, string> = {
+  "Select a text provider.": "یک سرویس متن انتخاب کنید.",
+  "Max output tokens must be a whole number greater than zero.":
+    "بیشترین تعداد نشانه‌های خروجی باید عدد صحیح بزرگ‌تر از صفر باشد.",
+  "Select an image provider, or turn off image generation.":
+    "یک سرویس تصویر انتخاب کنید یا تولید تصویر را خاموش کنید.",
+  "OpenAI API key is required.": "کلید API OpenAI لازم است.",
+  "Enter or select an OpenAI chat model ID on the Text Provider tab.":
+    "در زبانه «سرویس متن» شناسه مدل چت OpenAI را وارد یا انتخاب کنید.",
+  "DeepSeek API key is required.": "کلید API DeepSeek لازم است.",
+  "Enter or select a DeepSeek model ID.":
+    "شناسه مدل DeepSeek را وارد یا انتخاب کنید.",
+  "Google API key is required.": "کلید API Google لازم است.",
+  "Enter or select a Google model ID.":
+    "شناسه مدل Google را وارد یا انتخاب کنید.",
+  "Vertex AI requires either a Vertex API key or a GCP project.":
+    "Vertex AI به کلید API Vertex یا پروژه GCP نیاز دارد.",
+  "Use either Vertex API key mode or project/location mode, not both.":
+    "یا حالت کلید API Vertex یا حالت پروژه/مکان را به کار ببرید، نه هر دو را.",
+  "Vertex model is required.": "مدل Vertex لازم است.",
+  "Azure OpenAI API key is required.":
+    "کلید API سرویس Azure OpenAI لازم است.",
+  "Azure endpoint is required.": "نشانی endpoint سرویس Azure لازم است.",
+  "Azure OpenAI API version is required.":
+    "نسخه API سرویس Azure OpenAI لازم است.",
+  "Azure model name is required.": "نام مدل Azure لازم است.",
+  "Bedrock model is required.": "مدل Bedrock لازم است.",
+  "Provide Bedrock API key, or AWS access key ID + secret key.":
+    "کلید API Bedrock یا کلید دسترسی AWS به همراه کلید محرمانه را وارد کنید.",
+  "OpenRouter API key is required.": "کلید API OpenRouter لازم است.",
+  "Select or enter an OpenRouter model id.":
+    "شناسه مدل OpenRouter را وارد یا انتخاب کنید.",
+  "Cerebras API key is required.": "کلید API Cerebras لازم است.",
+  "Select or enter a Cerebras model id.":
+    "شناسه مدل Cerebras را وارد یا انتخاب کنید.",
+  "Fireworks API key is required.": "کلید API Fireworks لازم است.",
+  "Select or enter a Fireworks model id.":
+    "شناسه مدل Fireworks را وارد یا انتخاب کنید.",
+  "Together API key is required.": "کلید API Together لازم است.",
+  "Select or enter a Together model id.":
+    "شناسه مدل Together را وارد یا انتخاب کنید.",
+  "Anthropic API key is required.": "کلید API Anthropic لازم است.",
+  "Enter or select an Anthropic model ID.":
+    "شناسه مدل Anthropic را وارد یا انتخاب کنید.",
+  'Ollama URL is required. Enter your Ollama server URL, or click "Check models" to fill the reachable default.':
+    "نشانی Ollama لازم است. نشانی سرور Ollama را وارد کنید یا «بررسی مدل‌ها» را بزنید تا پیش‌فرض قابل دسترس پر شود.",
+  "Select an Ollama model. If none appear, confirm Ollama is running and reachable.":
+    "یک مدل Ollama انتخاب کنید. اگر مدلی نشان داده نشد، مطمئن شوید Ollama در حال اجرا و در دسترس است.",
+  "Enter your custom LLM endpoint URL (OpenAI-compatible).":
+    "نشانی endpoint مدل زبانی سفارشی (سازگار با OpenAI) را وارد کنید.",
+  "Enter a model ID or alias for your custom endpoint.":
+    "شناسه یا نام مستعار مدل را برای endpoint سفارشی وارد کنید.",
+  "LiteLLM base URL is required.": "نشانی پایه LiteLLM لازم است.",
+  "Enter or select a LiteLLM model ID or alias.":
+    "شناسه یا نام مستعار مدل LiteLLM را وارد یا انتخاب کنید.",
+  "Enter or select an LM Studio model ID.":
+    "شناسه مدل LM Studio را وارد یا انتخاب کنید.",
+  "Select a Codex model.": "یک مدل Codex انتخاب کنید.",
+  "Unsupported or unknown text provider.":
+    "سرویس متن پشتیبانی‌نشده یا ناشناخته است.",
+  "Pexels API key is required.": "کلید API Pexels لازم است.",
+  "Pixabay API key is required.": "کلید API Pixabay لازم است.",
+  "OpenAI API key is required for GPT Image 2.":
+    "کلید API OpenAI برای GPT Image 2 لازم است.",
+  "OpenAI API key is required for GPT Image 2.5.":
+    "کلید API OpenAI برای GPT Image 2.5 لازم است.",
+  "Google API key is required for Gemini Flash image generation.":
+    "کلید API Google برای تولید تصویر Gemini Flash لازم است.",
+  "Google API key is required for NanoBanana Pro.":
+    "کلید API Google برای NanoBanana Pro لازم است.",
+  "ComfyUI server URL is required.": "نشانی سرور ComfyUI لازم است.",
+  "Open WebUI URL is required.": "نشانی Open WebUI لازم است.",
+  "OpenAI-compatible image API requires base URL, API key, and model.":
+    "API تصویر سازگار با OpenAI به نشانی پایه، کلید API و مدل نیاز دارد.",
+  "Select a valid image provider.": "یک سرویس تصویر معتبر انتخاب کنید.",
+  "Select a web search provider, or turn off web search.":
+    "یک سرویس جستجوی وب انتخاب کنید یا جستجوی وب را خاموش کنید.",
+  "SearXNG base URL is required.": "نشانی پایه SearXNG لازم است.",
+  "Tavily API key is required.": "کلید API Tavily لازم است.",
+  "Exa API key is required.": "کلید API Exa لازم است.",
+  "Brave Search API key is required.": "کلید API Brave Search لازم است.",
+  "Firecrawl API key is required.": "کلید API Firecrawl لازم است.",
+  "TinyFish API key is required.": "کلید API TinyFish لازم است.",
+  "Select a valid web search provider.":
+    "یک سرویس جستجوی وب معتبر انتخاب کنید.",
+  "Unable to save user configuration.": "ذخیره تنظیمات کاربر ممکن نشد.",
+};
+
+const isPersianUI = (): boolean =>
+  typeof document !== "undefined" &&
+  document.documentElement.lang.toLowerCase().startsWith("fa");
+
+export const localizeValidationMessage = (message: string): string => {
+  if (isPersianUI() && LLM_VALIDATION_FA[message]) {
+    return LLM_VALIDATION_FA[message];
+  }
+  return message;
+};
+
+const getLLMConfigValidationErrorRaw = (
   inputConfig: LLMConfig
 ): string | null => {
   const llmConfig = normalizeLLMConfig(inputConfig);
@@ -304,6 +403,9 @@ export const getLLMConfigValidationError = (
           return "Open WebUI URL is required.";
         }
         break;
+      case "local":
+        // Local image generation runs on this machine and needs no API key.
+        break;
       case "openai_compatible":
         if (
           !isProvided(llmConfig.OPENAI_COMPAT_IMAGE_BASE_URL?.trim()) ||
@@ -367,6 +469,13 @@ export const getLLMConfigValidationError = (
   }
 
   return null;
+};
+
+export const getLLMConfigValidationError = (
+  inputConfig: LLMConfig
+): string | null => {
+  const error = getLLMConfigValidationErrorRaw(inputConfig);
+  return error ? localizeValidationMessage(error) : error;
 };
 
 /** Codex is selected but no model chosen - block navigation away from Settings. */
@@ -436,7 +545,11 @@ export const handleSaveLLMConfig = async (llmConfig: LLMConfig) => {
     body: JSON.stringify(normalizedConfig),
   });
   if (!response.ok) {
-    throw new Error(await getApiErrorMessage(response, "Unable to save user configuration."));
+    const saveError = await getApiErrorMessage(
+      response,
+      "Unable to save user configuration."
+    );
+    throw new Error(localizeValidationMessage(saveError));
   }
 
   store.dispatch(setLLMConfig(normalizedConfig));

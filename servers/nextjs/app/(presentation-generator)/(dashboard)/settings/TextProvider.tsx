@@ -374,7 +374,7 @@ const TextProvider = ({ onInputChange, llmConfig }: OpenAIConfigProps) => {
       } else {
         const message = await getApiErrorMessage(
           response,
-          `The server could not list ${modelLabel} models. Check your API key or endpoint and try again.`
+          t("common.modelsListError", { label: modelLabel })
         );
         console.error("Failed to fetch models");
         setAvailableModels([]);
@@ -382,8 +382,8 @@ const TextProvider = ({ onInputChange, llmConfig }: OpenAIConfigProps) => {
         // IDs and aliases remain usable when the endpoint is unavailable.
         setModelsChecked(true);
         notify.error(
-          "Could not load models",
-          `${message} You can enter a model ID manually.`
+          t("common.loadModelsFailedTitle"),
+          `${message} ${t("common.manualModelHint")}`
         );
       }
     } catch (error) {
@@ -391,12 +391,12 @@ const TextProvider = ({ onInputChange, llmConfig }: OpenAIConfigProps) => {
       const message =
         error instanceof Error
           ? error.message
-          : "Something went wrong while contacting the provider. Check your network and try again.";
+          : t("common.contactProviderError");
       notify.error(
         selectedProvider === "ollama"
-          ? "Could not connect to Ollama"
-          : "Could not load models",
-        `${message} You can enter a model ID manually.`
+          ? t("common.connectOllamaFailedTitle")
+          : t("common.loadModelsFailedTitle"),
+        `${message} ${t("common.manualModelHint")}`
       );
       setAvailableModels([]);
       setModelsChecked(true);

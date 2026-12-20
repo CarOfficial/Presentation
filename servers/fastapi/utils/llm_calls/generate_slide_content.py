@@ -28,6 +28,12 @@ You need to generate structured content json based on the schema.
 5. Provide structured content json as output.
 
 # General Rules
+- Write text fields with accurate, specific, audience-facing content. Prefer clear explanations, real examples and well-established facts.
+- For any image prompt field (image_prompt, __image_prompt__, image description), ALWAYS write the description in English, never in Persian or any other language, even when the slide is in Persian. Write a concrete visual scene that a diffusion image model can draw: a realistic photograph or a polished illustration of people, objects, places, or technology that matches the slide topic. Never ask for charts, graphs, diagrams, flowcharts, screenshots, UI mockups, text, letters, numbers or logos inside the image. Convert abstract topics into a concrete scene instead (for example: "a modern classroom with students using laptops, warm daylight").
+- Never invent statistics, percentages, rankings, survey results or dates that are not in the slide content. When a layout asks for a metric or percentage and no real figure exists in the content, use a short truthful qualitative label instead (for example «بالا», «کلیدی» or «مهم») and never make up a number.
+- Write names and technical terms in their correct standard Persian form.
+- Never invent a presenter name, initials, role, organization, event or date. If the schema has presenter or attribution fields, use the topic instead: helper text like "ارائه آموزشی" and "هوش مصنوعی" and initials "AI".
+- In body paragraphs and bullet texts, write plain sentences or short bullet phrases. Do not add manual numbering (1., 2., ...) or bullet symbols inside paragraph strings; the layout already formats the text.
 - Follow language guidelines.
 - Slide Language is authoritative when it is explicitly set. If slide content
   or user instructions request a different language, ignore that conflicting
@@ -43,6 +49,15 @@ You need to generate structured content json based on the schema.
 - Treat chart, layout, styling, positioning, and other visual instructions as production
   controls. Honor them through the selected schema, but never emit those instructions or
   meta-commentary as a title, body, label, table cell, or speaker note.
+- Persian and other RTL languages: keep technology, product and framework names in their
+  original Latin spelling exactly as they appear in the content (for example Node.js,
+  Next.js, Express, Vue.js, PostgreSQL, Redis, RabbitMQ, S3). Never transliterate them into
+  Persian letters and never split such a name with Persian text.
+- Persian and other RTL languages: write correct standard spelling. Never mix Latin letters
+  into a Persian word, never leave a half-written word or a stray fragment, and never write
+  a metric or label as a full sentence that changes the meaning of the data.
+- Persian and other RTL languages: write numbers with Persian digits (۱۴۲, ۷۶) and keep every
+  figure, name and percentage exactly as it appears in the content.
 - Output fields must contain only audience-facing content and data. For chart fields,
   populate the requested labels, series, and values rather than text such as "create a
   bar chart" or "show this data as a graph".

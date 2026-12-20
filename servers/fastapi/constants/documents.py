@@ -1,5 +1,6 @@
 PDF_EXTENSIONS = [".pdf"]
-TEXT_EXTENSIONS = [".txt"]
+TEXT_EXTENSIONS = [".txt", ".md"]
+HTML_EXTENSIONS = [".html", ".htm"]
 
 WORD_EXTENSIONS = [".doc", ".docx", ".docm", ".odt", ".rtf"]
 POWERPOINT_EXTENSIONS = [".ppt", ".pptx", ".pptm", ".odp"]
@@ -25,6 +26,7 @@ OFFICE_EXTENSIONS = WORD_EXTENSIONS + POWERPOINT_EXTENSIONS + SPREADSHEET_EXTENS
 
 PDF_MIME_TYPES = ["application/pdf"]
 TEXT_MIME_TYPES = ["text/plain", "text/markdown"]
+HTML_MIME_TYPES = ["text/html", "application/xhtml+xml"]
 
 WORD_MIME_TYPES = [
     "application/msword",
@@ -65,6 +67,7 @@ IMAGE_MIME_TYPES = [
 UPLOAD_ACCEPTED_MIME_TYPES = (
     PDF_MIME_TYPES
     + TEXT_MIME_TYPES
+    + HTML_MIME_TYPES
     + WORD_MIME_TYPES
     + POWERPOINT_MIME_TYPES
     + SPREADSHEET_MIME_TYPES
@@ -72,7 +75,11 @@ UPLOAD_ACCEPTED_MIME_TYPES = (
 )
 
 UPLOAD_ACCEPTED_EXTENSIONS = (
-    PDF_EXTENSIONS + TEXT_EXTENSIONS + OFFICE_EXTENSIONS + IMAGE_EXTENSIONS
+    PDF_EXTENSIONS
+    + TEXT_EXTENSIONS
+    + HTML_EXTENSIONS
+    + OFFICE_EXTENSIONS
+    + IMAGE_EXTENSIONS
 )
 
 # Includes both MIME types and extensions because some clients upload legacy

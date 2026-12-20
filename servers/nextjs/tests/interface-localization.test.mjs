@@ -100,3 +100,31 @@ test("the German catalog covers the English messages and formats German copy", a
   assert.equal(translate("upload.attachments.selectedBody", { count: 2 }), "2 Dateien wurden hinzugefügt.");
   assert.equal(translate("editor.header.exporting", { format: "PDF" }), "Export als PDF läuft");
 });
+
+test("the Persian catalog covers the English messages and renders right to left", async () => {
+  const readCatalog = async (locale) =>
+    JSON.parse(await readFile(new URL(`../messages/${locale}.json`, import.meta.url), "utf8"));
+  const messagePaths = (catalog, prefix = "") => Object.entries(catalog).flatMap(
+    ([key, value]) => {
+      const path = prefix ? `${prefix}.${key}` : key;
+      return typeof value === "string" && value.trim() ? [path] : messagePaths(value, path);
+    },
+  );
+  const [english, persian] = await Promise.all([readCatalog("en"), readCatalog("fa")]);
+  assert.deepEqual(messagePaths(persian).sort(), messagePaths(english).sort());
+
+  assert.equal(resolveLocale("fa", "en-US"), "fa");
+  assert.equal(resolveLocale(null, "fa-IR;q=0.9, en;q=0.5"), "fa");
+  assert.equal(getLocaleDir("fa"), "rtl");
+
+  const translate = createTranslator({
+    locale: "fa",
+    messages: getMessages("fa"),
+    onError(error) {
+      throw error;
+    },
+  });
+  assert.equal(translate("auth.signIn"), "ورود");
+  assert.equal(translate("nav.dashboard"), "داشبورد");
+  assert.equal(translate("editor.header.exporting", { format: "PDF" }), "در حال گرفتن خروجی PDF");
+});

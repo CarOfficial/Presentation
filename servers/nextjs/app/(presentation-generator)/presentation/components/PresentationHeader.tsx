@@ -14,10 +14,14 @@ import {
   X,
   AlertTriangle,
   MousePointer2,
+  Home,
+  History,
 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useRouter, usePathname } from "next/navigation";
+import { HUB_URL } from "@/components/workspace/links";
 import {
   Popover,
   PopoverContent,
@@ -67,15 +71,12 @@ const buildSafeExportFileName = (
   const normalizedTitle = (rawTitle || "presentation").trim();
   const titleWithoutExtension = normalizedTitle.replace(/\.(pdf|pptx)$/i, "");
 
+  // Keep Persian/Arabic and other Unicode letters; only remove characters
+  // that are not valid in Windows file names.
   let safeBase = titleWithoutExtension
-    // Replace all punctuation/special chars (including dots) with dashes
-    .replace(/[^a-zA-Z0-9\s_-]+/g, "-")
-    // Replace whitespace with single dashes
-    .replace(/\s+/g, "-")
-    // Collapse repeated separators
-    .replace(/[-_]{2,}/g, "-")
-    // Trim separators from both ends
-    .replace(/^[-_]+|[-_]+$/g, "");
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s._-]+|[\s._-]+$/g, "");
 
   if (!safeBase) {
     safeBase = "presentation";
@@ -84,7 +85,7 @@ const buildSafeExportFileName = (
   if (safeBase.length > MAX_EXPORT_TITLE_LENGTH) {
     safeBase = safeBase
       .slice(0, MAX_EXPORT_TITLE_LENGTH)
-      .replace(/[-_]+$/g, "");
+      .replace(/[\s._-]+$/g, "");
   }
 
   if (!safeBase) {
@@ -107,6 +108,7 @@ const PresentationHeader = ({
   generationMode?: "standard" | "smart";
 }) => {
   const t = useTranslations("editor");
+  const tw = useTranslations("workspace");
   const [open, setOpen] = useState(false);
   const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
   const router = useRouter();
@@ -234,6 +236,7 @@ const PresentationHeader = ({
       ? "electron"
       : "browser_api";
     let exportToastId: string | number | undefined;
+    let savedLocation: string | null = null;
     try {
       exportToastId = notify.loading(
         t("header.exporting", { format: "PPTX" }),
@@ -261,6 +264,7 @@ const PresentationHeader = ({
             format: "pptx",
             id: presentation_id,
             title: safePptxTitle,
+            fileName: safePptxFileName,
           }),
         });
 
@@ -268,12 +272,16 @@ const PresentationHeader = ({
           throw new Error("Failed to export PPTX");
         }
 
-        const { path: pptxPath } = await response.json();
+        const { path: pptxPath, savedTo } = await response.json();
         if (!pptxPath) {
           throw new Error("No path returned from export");
         }
 
-        downloadLink(pptxPath, safePptxFileName);
+        if (typeof savedTo === "string" && savedTo) {
+          savedLocation = savedTo;
+        } else {
+          downloadLink(pptxPath, safePptxFileName);
+        }
       }
       await trackExportLifecycle(
         MixpanelEvent.Presentation_Export_Completed,
@@ -284,7 +292,9 @@ const PresentationHeader = ({
       );
       notify.success(
         t("header.exportComplete"),
-        t("header.exportDownloaded", { format: "PPTX" }),
+        savedLocation
+          ? t("header.exportSavedTo", { path: savedLocation })
+          : t("header.exportDownloaded", { format: "PPTX" }),
         { id: exportToastId }
       );
     } catch (error) {
@@ -316,6 +326,7 @@ const PresentationHeader = ({
       ? "electron"
       : "browser_api";
     let exportToastId: string | number | undefined;
+    let savedLocation: string | null = null;
     try {
       exportToastId = notify.loading(
         t("header.exporting", { format: "PDF" }),
@@ -343,15 +354,20 @@ const PresentationHeader = ({
             format: "pdf",
             id: presentation_id,
             title: safePdfTitle,
+            fileName: safePdfFileName,
           }),
         });
 
         if (response.ok) {
-          const { path: pdfPath } = await response.json();
+          const { path: pdfPath, savedTo } = await response.json();
           if (!pdfPath) {
             throw new Error("No path returned from export");
           }
-          downloadLink(pdfPath, safePdfFileName);
+          if (typeof savedTo === "string" && savedTo) {
+            savedLocation = savedTo;
+          } else {
+            downloadLink(pdfPath, safePdfFileName);
+          }
         } else {
           throw new Error("Failed to export PDF");
         }
@@ -365,7 +381,9 @@ const PresentationHeader = ({
       );
       notify.success(
         t("header.exportComplete"),
-        t("header.exportDownloaded", { format: "PDF" }),
+        savedLocation
+          ? t("header.exportSavedTo", { path: savedLocation })
+          : t("header.exportDownloaded", { format: "PDF" }),
         { id: exportToastId }
       );
     } catch (error) {
@@ -587,16 +605,29 @@ const PresentationHeader = ({
 
   return (
     <>
-      <div className="py-[18px] px-4 sticky top-0 bg-white z-50 shadow-sm font-syne flex justify-between items-center gap-4">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <img
-            onClick={() => {
-              router.push("/dashboard");
-            }}
-            src="/logo-with-bg.png"
-            alt=""
-            className="w-10 h-10 cursor-pointer object-contain"
-          />
+      <div className="sticky top-0 z-50 flex items-center justify-between gap-4 border-b border-[#0b1220]/[0.06] bg-white/85 px-4 py-[14px] font-syne shadow-[0_18px_40px_-28px_rgba(15,23,42,0.38)] backdrop-blur-xl">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <a
+              href={HUB_URL}
+              className="ws-pill ws-focus !h-9"
+              aria-label={tw("backHomeAria")}
+              title={tw("backHome")}
+            >
+              <Home className="h-3.5 w-3.5 text-[#e11d48]" aria-hidden="true" />
+              <span className="hidden md:inline">{tw("backHome")}</span>
+            </a>
+            <Link
+              href="/history"
+              prefetch={false}
+              className="ws-pill ws-focus hidden !h-9 sm:inline-flex"
+              aria-label={tw("history")}
+              title={tw("history")}
+            >
+              <History className="h-3.5 w-3.5 text-[#6d5efc]" aria-hidden="true" />
+              <span className="hidden lg:inline">{tw("history")}</span>
+            </Link>
+          </div>
           {presentationData && !isStreaming && !isEditingTitle ? (
             <ToolTip content={t("header.rename")}>{titleBlock}</ToolTip>
           ) : (
@@ -725,9 +756,10 @@ const PresentationHeader = ({
                   !presentationData?.slides ||
                   presentationData?.slides.length === 0
                 }
-                className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed group"
+                className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed group flex items-center gap-1.5"
               >
                 <Play className="w-3.5 h-3.5 text-[#101323] group-hover:text-[#5141e5] duration-300" />
+                <span className="text-xs font-medium text-[#101323] group-hover:text-[#5141e5]">{t("header.present")}</span>
               </button>
             </ToolTip>
           </div>

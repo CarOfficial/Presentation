@@ -290,12 +290,32 @@ function renderSlideRoot(
   background: string
 ): string {
   const content = records.map((item) => renderItem(item, "absolute")).join("");
-
-  return `<div class="relative overflow-hidden" data-template-v2-html-slide="true" style="box-sizing:border-box;position:relative;width:${cssNumber(
+  const slide = `<div class="relative overflow-hidden" data-template-v2-html-slide="true" style="box-sizing:border-box;position:relative;width:${cssNumber(
     width
   )}px;height:${cssNumber(
     height
   )}px;overflow:hidden;background:${background};font-family:Arial,Helvetica,sans-serif">${content}</div>`;
+
+  // Only right-to-left slides need the exporter to keep text editable. Latin
+  // decks keep the default export path, so they cannot gain duplicate or
+  // missing text from this attribute.
+  return isRtlSlideHtml(content) ? markScreenshotTextExclusion(slide) : slide;
+}
+
+function isRtlSlideHtml(contentHtml: string): boolean {
+  return isRtlText(contentHtml.replace(/<[^>]*>/g, " "));
+}
+
+/**
+ * Keep text editable in RTL PPTX exports: when the exporter rasterizes an
+ * element (rounded cards, icons, decorative boxes), it must hide this text from
+ * the screenshot and emit it as native, editable text boxes instead.
+ */
+function markScreenshotTextExclusion(html: string): string {
+  return html.replace(
+    /<(div|span|p|li|ul|ol|table|td|tr|svg)\b/g,
+    '<$1 data-screenshot-exclude-text="true"',
+  );
 }
 
 function renderFontAssetTags(fonts: unknown): string {
@@ -394,22 +414,26 @@ function renderText(item: JsonRecord, mode: RenderMode): string {
   const horizontal = readString(alignment.horizontal);
   const vertical = readString(alignment.vertical);
   const runs = normalizedRunsForHtml(item, font);
+  const rtl = isRtlText(joinedRunText(runs));
+  const resolvedHorizontal =
+    rtl && horizontal !== "center" ? "right" : horizontal;
   const runHtml = runs
     .map((run) => {
       const runFont = { ...font, ...readRecord(run.font) };
-      return renderTextRunHtml(run, runFont);
+      return renderTextRunHtml(run, runFont, rtl);
     })
     .join("");
 
-  return `<div style="${frameStyle(item, mode)}${transformStyle(item)}${fontStyle(font, {
+  return `<div${rtl ? ' dir="rtl"' : ""} style="${frameStyle(item, mode)}${transformStyle(item)}${fontStyle(font, {
     includeLineHeight: false,
     includeTextDecoration: false,
+    rtl,
   })}${textShadowStyle(item)}display:flex;align-items:${verticalAlign(
     vertical
-  )};justify-content:${horizontalAlign(horizontal)};${lineHeightStyle(
+  )};justify-content:${horizontalAlign(resolvedHorizontal)};${lineHeightStyle(
     font,
     1.1
-  )}${textOverflowStyle()}text-align:${textAlign(horizontal)};"><span style="display:block;width:100%">${runHtml}</span></div>`;
+  )}${textOverflowStyle()}text-align:${textAlign(resolvedHorizontal)};${rtl ? "direction:rtl;" : ""}"><span style="display:block;width:100%">${runHtml}</span></div>`;
 }
 
 function renderTextList(item: JsonRecord, mode: RenderMode): string {
@@ -420,12 +444,16 @@ function renderTextList(item: JsonRecord, mode: RenderMode): string {
   const rawMarkerGap = readNumber(item.marker_gap ?? item.markerGap);
   const markerGap = rawMarkerGap == null ? null : Math.max(0, rawMarkerGap);
   const usesCustomMarkers = marker !== "none" && markerGap != null;
-  const entries = readArray(item.items)
+  const itemEntries = readArray(item.items);
+  const rtl = isRtlText(
+    itemEntries.map((entry) => joinedRunText(readListRuns(entry))).join(" "),
+  );
+  const entries = itemEntries
     .map((entry, index) => {
       const runs = normalizedListRunsForHtml(entry, font);
       const html = runs
         .map((run) =>
-          renderTextRunHtml(run, { ...font, ...readRecord(run.font) }),
+          renderTextRunHtml(run, { ...font, ...readRecord(run.font) }, rtl),
         )
         .join("");
       const gapStyle =
@@ -436,19 +464,20 @@ function renderTextList(item: JsonRecord, mode: RenderMode): string {
         const markerText = marker === "number" ? `${index + 1}.` : "•";
         return `<li style="${gapStyle}display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:${cssNumber(
           markerGap
-        )}px;${textOverflowStyle()}"><span aria-hidden="true">${markerText}</span><span>${html}</span></li>`;
+        )}px;${rtl ? "direction:rtl;text-align:right;" : ""}${textOverflowStyle()}"><span aria-hidden="true">${markerText}</span><span>${html}</span></li>`;
       }
       return `<li style="${gapStyle}${textOverflowStyle()}">${html}</li>`;
     })
     .join("");
   const hidesNativeMarkers = marker === "none" || usesCustomMarkers;
-  const listStyle = `margin:0;padding-left:${hidesNativeMarkers ? 0 : 24}px;${hidesNativeMarkers ? "list-style-type:none;" : ""
-    }`;
+  const markerPadding = hidesNativeMarkers ? 0 : 24;
+  const listStyle = `margin:0;padding-left:${rtl ? 0 : markerPadding}px;padding-right:${rtl ? markerPadding : 0}px;${hidesNativeMarkers ? "list-style-type:none;" : ""
+    }${rtl ? "direction:rtl;text-align:right;" : ""}`;
 
-  return `<div style="${frameStyle(item, mode)}${transformStyle(item)}${fontStyle(
+  return `<div${rtl ? ' dir="rtl"' : ""} style="${frameStyle(item, mode)}${transformStyle(item)}${fontStyle(
     font,
-    { includeTextDecoration: false }
-  )}${textOverflowStyle()}"><${tag} style="${listStyle}">${entries}</${tag}></div>`;
+    { includeTextDecoration: false, rtl }
+  )}${textOverflowStyle()}${rtl ? "direction:rtl;text-align:right;" : ""}"><${tag} style="${listStyle}">${entries}</${tag}></div>`;
 }
 
 function renderTable(item: JsonRecord, mode: RenderMode): string {
@@ -3490,7 +3519,11 @@ function transformStyle(item: JsonRecord): string {
 
 function fontStyle(
   fontValue: unknown,
-  options: { includeLineHeight?: boolean; includeTextDecoration?: boolean } = {}
+  options: {
+    includeLineHeight?: boolean;
+    includeTextDecoration?: boolean;
+    rtl?: boolean;
+  } = {}
 ): string {
   const font = readRecord(fontValue);
   let style = `color:${escapeCssColor(
@@ -3498,7 +3531,9 @@ function fontStyle(
   )};`;
   const family = readString(font.family);
   const size = readNumber(font.size);
-  if (family) style += `font-family:${escapeCssFont(family)};`;
+  if (options.rtl) {
+    style += `font-family:'B Nazanin', ${family && family !== "B Nazanin" ? escapeCssFont(family) : "Tahoma"}, sans-serif;`;
+  } else if (family) style += `font-family:${escapeCssFont(family)};`;
   if (size != null) style += `font-size:${cssNumber(size)}px;`;
   if (hasOwn(font, "italic")) {
     style += readBoolean(font.italic) ? "font-style:italic;" : "font-style:normal;";
@@ -3874,9 +3909,13 @@ function joinedRunText(runs: JsonRecord[]): string {
     .join("");
 }
 
-function renderTextRunHtml(run: JsonRecord, font: JsonRecord): string {
+function renderTextRunHtml(
+  run: JsonRecord,
+  font: JsonRecord,
+  rtl = false,
+): string {
   if (readString(run.type) !== "latex") {
-    return `<span style="${fontStyle(font)}">${escapeHtml(
+    return `<span style="${fontStyle(font, { rtl })}${rtl ? "unicode-bidi:plaintext;" : ""}">${escapeHtml(
       readStringValue(run.text),
     )}</span>`;
   }
@@ -4069,6 +4108,13 @@ function textAlign(value: string | null): string {
   return value === "center" || value === "right" || value === "justify"
     ? value
     : "left";
+}
+
+const RTL_SCRIPT_PATTERN =
+  /[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+function isRtlText(text: string): boolean {
+  return RTL_SCRIPT_PATTERN.test(text);
 }
 
 function cssAlignment(value: string | null, fallback: string): string {

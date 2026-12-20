@@ -111,6 +111,7 @@ export const LOCAL_FONT_OPTIONS: LocalFontOption[] = [
   staticFont("Space Mono", "monospace", "spacemono", ["SpaceMono-Regular.ttf", "SpaceMono-Italic.ttf", "SpaceMono-Bold.ttf", "SpaceMono-BoldItalic.ttf"]),
   staticFont("Ubuntu Mono", "monospace", "ubuntumono", ["UbuntuMono-Regular.ttf", "UbuntuMono-Italic.ttf", "UbuntuMono-Bold.ttf", "UbuntuMono-BoldItalic.ttf"]),
 
+  staticFont("B Nazanin", "sans_serif", "bnazanin", ["BNazanin-Regular.ttf", "BNazanin-Bold.ttf"]),
   font("DM Sans", "sans_serif", "dmsans", "DMSans[opsz,wght].ttf", "DMSans-Italic[opsz,wght].ttf"),
   font("Inter", "sans_serif", "inter", "Inter[opsz,wght].ttf", "Inter-Italic[opsz,wght].ttf"),
   staticFont("Lato", "sans_serif", "lato", ["Lato-Thin.ttf", "Lato-ThinItalic.ttf", "Lato-ExtraLight.ttf", "Lato-ExtraLightItalic.ttf", "Lato-Light.ttf", "Lato-LightItalic.ttf", "Lato-Regular.ttf", "Lato-Italic.ttf", "Lato-Medium.ttf", "Lato-MediumItalic.ttf", "Lato-SemiBold.ttf", "Lato-SemiBoldItalic.ttf", "Lato-Bold.ttf", "Lato-BoldItalic.ttf", "Lato-ExtraBold.ttf", "Lato-ExtraBoldItalic.ttf", "Lato-Black.ttf", "Lato-BlackItalic.ttf"]),

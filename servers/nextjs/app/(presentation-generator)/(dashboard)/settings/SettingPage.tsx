@@ -193,7 +193,7 @@ const SettingsPage = () => {
     });
     const validationError = getLLMConfigValidationError(llmConfig);
     if (validationError) {
-      notify.warning("Cannot save settings", validationError);
+      notify.warning(t("errorTitle"), validationError);
       if (
         selectedProvider === "image-provider" &&
         ((llmConfig.LLM === "openai" && !String(llmConfig.OPENAI_MODEL || "").trim()) ||
@@ -225,7 +225,10 @@ const SettingsPage = () => {
         ))
       ) {
         throw new Error(
-          `The selected model "${llmConfig.OLLAMA_MODEL}" is not available at ${llmConfig.OLLAMA_URL}. Check models and select an available model.`
+          t("ollamaModelUnavailable", {
+            model: llmConfig.OLLAMA_MODEL,
+            url: llmConfig.OLLAMA_URL || "",
+          }) ?? ""
         );
       }
       await handleSaveLLMConfig(llmConfig);
@@ -305,8 +308,10 @@ const SettingsPage = () => {
     : llmConfig.DISABLE_IMAGE_GENERATION
       ? t("summary.imageDisabled")
       : llmConfig.IMAGE_PROVIDER
-        ? IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER]?.label ||
-        llmConfig.IMAGE_PROVIDER
+        ? llmConfig.IMAGE_PROVIDER === "local"
+          ? t("providers.image.localLabel")
+          : IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER]?.label ||
+            llmConfig.IMAGE_PROVIDER
         : t("summary.noImageProvider");
   const webSearchProviderKey = (llmConfig.WEB_SEARCH_PROVIDER || "").toLowerCase();
   const webSearchSummary = textProviderKey === "presenton"

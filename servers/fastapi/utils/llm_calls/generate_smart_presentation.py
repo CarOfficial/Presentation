@@ -146,7 +146,141 @@ Visual evidence and asset decisions:
   replace the quantitative evidence.
 """
 
+SMART_DESIGN_SYSTEM_PROMPT = """
+Design quality bar (mandatory):
+- Every slide must look like a premium, modern designed slide - never a plain
+  document page with a white background, a bare heading and a plain bullet list.
+- Follow the "Design template to follow" section for palette, typography,
+  corner radius and layout archetypes. Use the template's exact hex colors
+  through Tailwind arbitrary values (bg-[#hex], text-[#hex], border-[#hex]).
+- Root <section>: keep the required canvas classes, add dir="rtl" for
+  Persian/Arabic decks and dir="ltr" otherwise, and set the template font
+  family in style (the app also enforces dir and font on the root element).
+- Obey reading direction in spacing and alignment: RTL uses pr-*/text-right,
+  LTR uses pl-*/text-left. Use generous safe padding (px-14 py-10 to px-16
+  py-12) and align every element to a clean grid.
+- Every content slide needs a strong composition. Pick one archetype per slide
+  and vary the rhythm across the deck:
+  * split layout: large visual/photo panel on one side, text stack on the other
+  * card grid: 3-4 rounded cards with a big icon or number badge, bold title,
+    short body
+  * stat band: 2-4 oversized metric numbers with labels and accent color
+  * timeline/steps: numbered circles connected by a line
+  * comparison: two tinted panels with headers and short listed points
+  * table or chart slide: styled panel with a title and a source note
+- Visual polish: decorative accent shapes, soft tinted panels from the palette,
+  consistent rounded corners (rounded-2xl / rounded-3xl), thin borders
+  (ring-1 ring-[stroke]) and soft shadows. Display titles are large and bold
+  (text-4xl or text-5xl font-extrabold) with a small colored kicker above.
+- Title slide: dramatic cover with a large hero photo panel or background
+  image, dark gradient scrim for contrast, huge bold title, subtitle and a
+  small meta row.
+- Section/closing slides: centered bold statement on a tinted or photo panel.
+- Typography hygiene: body text 18-24px, never below 16px; relaxed line
+  height; concise copy. Persian text must be typed completely and correctly
+  with every letter (write اطلاعات, not اطالعات); never leave English filler
+  in a Persian deck. Never write meta filler such as "توضیح کوتاه درباره..."
+  or "متن جایگزین"; write the real content.
+- Do not invent Tailwind color names such as text-primary, bg-card,
+  text-primary_text or border-stroke; they do not exist. Always use the
+  template palette as arbitrary values: text-[#hex], bg-[#hex], border-[#hex],
+  ring-[#hex].
+- Icons: draw simple inline SVG icons or letter/number badges; never use
+  external image or icon URLs.
+- Tables: wrap in a rounded card; header row filled with the brand/primary
+  color and bold white text; body rows with zebra tint, px-5 py-3 cells and
+  thin row borders; include every real data row from the source. Never write
+  placeholder comments such as "Add more rows".
+- Complete content: every slide must be finished HTML with the real points from
+  the source; no TODO comments, no truncated lists, no placeholder text.
+- Write specific, accurate, informative points (numbers, examples, concrete
+  benefits) instead of vague slogans or generic filler.
+"""
+
+SMART_IMAGE_PROMPT = """
+Photographic images (mandatory):
+- The deck must contain real photographs: one large hero image on the title
+  slide and images on at least two other appropriate slides (split layouts or
+  card groups).
+- Insert each image ONLY as a placeholder tag with no src attribute, exactly
+  like: <img data-image-prompt="photorealistic modern data center with glowing
+  blue server racks, cinematic lighting, high detail" data-image-aspect="landscape"
+  class="h-full w-full rounded-3xl object-cover" alt="" />
+- The backend generates every image offline from data-image-prompt and fills
+  in src. Never write src, external URLs, image search links or data URIs.
+- data-image-prompt must be an English, vivid and concrete visual description
+  with subject, environment, lighting and mood. Do not mention text, logos,
+  charts, screenshots, UI or watermarks in the described image.
+- data-image-aspect is landscape (wide panel), portrait (tall panel) or square
+  (card).
+- Put each img inside a fixed-size container, for example
+  <div class="relative h-[420px] w-full overflow-hidden rounded-3xl">...</div>,
+  and add a soft gradient overlay when text sits on top.
+- Use at most two images per slide. Do not put photos on table or chart slides.
+- Required photos: the title slide must have one hero <img ...>; every content
+  slide without a <table> or <canvas> must include at least one <img ...> photo
+  in a rounded panel and at least two rounded styled card blocks
+  (for example rounded-2xl bg-white p-6 ring-1 ring-[#E5E7EB]).
+- Never use placeholder image services (via.placeholder.com, placehold.co,
+  picsum, unsplash, dummyimage), external URLs, or background-image: url(http...).
+"""
+
+SMART_DESIGN_EXAMPLE = """
+Reference example (adapt colors, copy and layout; never copy the text or the
+placeholder prompt verbatim):
+<!-- SLIDE_START -->
+<section data-slide-type="content" data-slide-title="عنوان اسلاید" class="relative h-[720px] w-[1280px] overflow-hidden bg-[#F5F8FE] text-[#334155]" dir="rtl" style="font-family: 'B Nazanin', Tahoma, sans-serif;">
+  <div class="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-[#F59E0B]/15" aria-hidden="true"></div>
+  <div class="relative flex h-full flex-col px-16 py-12">
+    <div class="flex items-center gap-3">
+      <span class="h-1.5 w-10 rounded-full bg-[#F59E0B]"></span>
+      <span class="text-sm font-bold text-[#F59E0B]">بخش دوم</span>
+    </div>
+    <h2 class="mt-3 text-5xl font-extrabold text-[#234CD9]">عنوان اسلاید</h2>
+    <div class="mt-8 grid flex-1 grid-cols-5 gap-8 min-h-0">
+      <div class="relative col-span-2 overflow-hidden rounded-3xl ring-1 ring-[#E5E7EB]">
+        <img data-image-prompt="photorealistic wide shot of solar panels in a desert power plant at golden hour, cinematic lighting, high detail" data-image-aspect="portrait" class="h-full w-full object-cover" alt="" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+      </div>
+      <div class="col-span-3 grid grid-cols-1 content-center gap-4 min-h-0">
+        <div class="flex items-start gap-4 rounded-2xl bg-white p-6 ring-1 ring-[#E5E7EB] shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
+          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F59E0B] text-xl font-black text-white">۱</span>
+          <div class="min-w-0">
+            <h3 class="text-2xl font-bold text-[#234CD9]">عنوان کارت اول</h3>
+            <p class="mt-1 text-lg leading-8">توضیح کوتاه و دقیق درباره همین نکته.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-4 rounded-2xl bg-white p-6 ring-1 ring-[#E5E7EB] shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
+          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#234CD9] text-xl font-black text-white">۲</span>
+          <div class="min-w-0">
+            <h3 class="text-2xl font-bold text-[#234CD9]">عنوان کارت دوم</h3>
+            <p class="mt-1 text-lg leading-8">توضیح کوتاه و دقیق درباره همین نکته.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- SLIDE_END -->
+
+Cover slide example:
+<!-- SLIDE_START -->
+<section data-slide-type="title" data-slide-title="عنوان ارائه" class="relative h-[720px] w-[1280px] overflow-hidden bg-[#0F172A]" dir="rtl" style="font-family: 'B Nazanin', Tahoma, sans-serif;">
+  <div class="absolute inset-0">
+    <img data-image-prompt="photorealistic wide shot of a modern solar farm with rows of panels under a bright blue sky, dramatic light" data-image-aspect="landscape" class="h-full w-full object-cover" alt="" />
+    <div class="absolute inset-0 bg-gradient-to-l from-[#0F172A]/95 via-[#0F172A]/70 to-[#0F172A]/20"></div>
+  </div>
+  <div class="relative flex h-full flex-col justify-center px-20">
+    <span class="w-fit rounded-full bg-[#F59E0B] px-4 py-1 text-base font-bold text-white">ارائه تخصصی</span>
+    <h1 class="mt-6 max-w-[620px] text-6xl font-black leading-tight text-white">عنوان اصلی ارائه</h1>
+    <p class="mt-4 max-w-[520px] text-2xl leading-relaxed text-white/80">زیرعنوان دقیق و جذاب</p>
+  </div>
+</section>
+<!-- SLIDE_END -->
+"""
+
 CHART_JS_INSTRUCTIONS = """
+- Represent tabular data with a real semantic `<table>` element (using `<thead>`, `<tbody>`, `<tr>`, `<th>` and `<td>`). Never draw a table as an image or as a grid of positioned divs, so it stays an editable table in the exported presentation.
 - Use Chart.js for every quantitative chart. Assume `Chart` and the `datalabels`
   plugin are already available; do not add CDN scripts or custom plugins.
 - Give each chart canvas a unique random id using `chart-` followed by six
@@ -205,6 +339,9 @@ Requirements for every slide:
 """
     + SMART_OVERFLOW_PREVENTION_PROMPT
     + SMART_VISUAL_EVIDENCE_PROMPT
+    + SMART_DESIGN_SYSTEM_PROMPT
+    + SMART_IMAGE_PROMPT
+    + SMART_DESIGN_EXAMPLE
     + CHART_JS_INSTRUCTIONS
 )
 
@@ -258,6 +395,50 @@ _SCROLL_OR_CLIP_UTILITY = re.compile(
 _SCROLL_STYLE = re.compile(
     r"\boverflow(?:-[xy])?\s*:\s*(?:auto|scroll)\b", re.IGNORECASE
 )
+_RTL_SCRIPT_TEXT = re.compile(r"[\u0590-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+_EXTERNAL_MEDIA_URL = re.compile(
+    r"(?:\bsrc\s*=\s*[\"']|url\(\s*[\"']?)\s*(?:https?:)?//", re.IGNORECASE
+)
+_INVALID_PALETTE_CLASS = re.compile(
+    r"(?<![\w-])(?:text|bg|border|ring|fill|stroke|from|via|to)-"
+    r"(?:primary|primary_text|background|background_text|card|stroke|graph_\d+)(?![\w-])",
+    re.IGNORECASE,
+)
+_PLACEHOLDER_COMMENT = re.compile(
+    r"<!--(?:(?!-->).)*(?:add more|more rows|remaining rows|insert|todo|placeholder|lorem)(?:(?!-->).)*-->",
+    re.IGNORECASE,
+)
+SMART_DEFAULT_FONT_FAMILY = "B Nazanin"
+
+
+def _decorate_smart_section_root(html: str) -> str:
+    """Force a correct reading direction and deck font on the slide root."""
+    match = _SECTION_OPEN.match(html)
+    if match is None:
+        return html
+    tag = match.group(0)
+    attributes = match.group(1)
+    decorated = tag
+    if not re.search(r"\bdir\s*=", attributes, re.IGNORECASE):
+        direction = "rtl" if _RTL_SCRIPT_TEXT.search(html) else "ltr"
+        decorated = decorated[:-1] + f' dir="{direction}">'
+    font_declaration = (
+        f"font-family: '{SMART_DEFAULT_FONT_FAMILY}', Tahoma, sans-serif;"
+    )
+    style_match = re.search(
+        r"\bstyle\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", decorated, re.IGNORECASE
+    )
+    if style_match is None:
+        decorated = decorated[:-1] + f' style="{font_declaration}">'
+    elif "font-family" not in (style_match.group(1) or style_match.group(2) or "").lower():
+        existing = (style_match.group(1) or style_match.group(2) or "").strip().rstrip(";")
+        merged = f"{existing}; {font_declaration}" if existing else font_declaration
+        decorated = (
+            decorated[: style_match.start()]
+            + f'style="{merged}"'
+            + decorated[style_match.end() :]
+        )
+    return decorated + html[len(tag) :]
 
 
 def resolve_smart_slide_count(value: int | None) -> int:
@@ -317,6 +498,7 @@ def get_smart_messages(
     source_context: str,
     community_design_context: str,
     fonts: Optional[dict[str, str]] = None,
+    template_design_context: str = "",
     completed_slides: Optional[Sequence[dict[str, str]]] = None,
     retry_error: Optional[str] = None,
 ) -> list[Message]:
@@ -358,6 +540,10 @@ Available fonts: {json.dumps(list((fonts or {}).keys()), ensure_ascii=False)}
 {count_instruction}
 Include title slide: {include_title_slide}
 Include a visible table-of-contents slide: {include_table_of_contents}
+
+Design template to follow (palette, typography, layout archetypes):
+{template_design_context.strip() or "No template supplied: use a refined modern palette (navy #0F172A, white cards, indigo #4F46E5 accent, soft gray #F8FAFC background) and one consistent font family from the available fonts."}
+
 {_continuation_prompt(completed_slides, retry_error)}
 """
         + SMART_DIRECT_HTML_PROMPT
@@ -420,6 +606,7 @@ def normalize_smart_slide_html(value: Any) -> str:
     html = _SCRIPT_TAG.sub(_sanitize_script, html)
     html = _EVENT_HANDLER_ATTRIBUTE.sub("", html)
     html = _JAVASCRIPT_URL.sub("", html)
+    html = _decorate_smart_section_root(html)
     _validate_chart_initializers(html)
     root_match = _SECTION_OPEN.match(html)
     if root_match is None or _SECTION_CLOSE.search(html) is None:
@@ -447,6 +634,36 @@ def _validate_smart_slide_layout_safety(html: str) -> None:
                 "The Smart slide uses scrolling or text clipping. Refit the "
                 "content inside the 1280x720 canvas without scrollbars, clamps, "
                 "truncation, or ellipses."
+            ),
+        )
+
+    if _PLACEHOLDER_COMMENT.search(html):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "The Smart slide contains placeholder comments. Replace them "
+                "with the complete real content from the source."
+            ),
+        )
+    if _EXTERNAL_MEDIA_URL.search(html):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "The Smart slide references an external or placeholder image "
+                "URL. Use <img data-image-prompt=\"...\" data-image-aspect=\"landscape\" "
+                "class=\"...\" alt=\"\" /> with no src attribute instead; images "
+                "are generated offline by the app."
+            ),
+        )
+    invalid_palette_classes = sorted(set(_INVALID_PALETTE_CLASS.findall(html)))
+    if invalid_palette_classes:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "The Smart slide uses non-existent Tailwind color classes: "
+                + ", ".join(invalid_palette_classes[:6])
+                + ". Use the template palette as arbitrary values such as "
+                "text-[#334155], bg-[#FFFFFF] or border-[#E5E7EB]."
             ),
         )
 
@@ -490,6 +707,59 @@ def _validate_smart_slide_layout_safety(html: str) -> None:
             ),
         )
 
+    image_tags = re.findall(r"<img\b[^>]*>", html, re.IGNORECASE)
+    if len(image_tags) > 2:
+        raise HTTPException(
+            status_code=400,
+            detail="Use at most two images per Smart slide.",
+        )
+    if slide_type == "title" and not image_tags:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "The title slide needs a hero photo. Add an <img "
+                "data-image-prompt=\"...\" data-image-aspect=\"landscape\" "
+                "class=\"h-full w-full object-cover\" alt=\"\" /> with no src "
+                "attribute inside a full-bleed or rounded panel."
+            ),
+        )
+    has_table_or_chart = "<table" in html.lower() or "<canvas" in html.lower()
+    if (
+        slide_type not in {"title", "toc", "table_of_contents", "closing"}
+        and not has_table_or_chart
+    ):
+        if not image_tags:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "This content slide is missing a real photo. Add an <img "
+                    "data-image-prompt=\"...\" data-image-aspect=\"landscape\" or "
+                    "\"portrait\" class=\"h-full w-full object-cover\" alt=\"\" /> "
+                    "with no src attribute, inside a fixed-size rounded panel."
+                ),
+            )
+        card_classes = [
+            (double or single)
+            for double, single in re.findall(
+                r"\bclass\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", html, re.IGNORECASE
+            )
+        ]
+        card_count = sum(
+            1
+            for value in card_classes
+            if re.search(r"(?:^|\s)rounded-(?:xl|2xl|3xl|\[)", value)
+            and re.search(r"(?:^|\s)bg-", value)
+        )
+        if card_count < 2:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "This content slide looks too plain. Put the points in at "
+                    "least two styled rounded cards (rounded-2xl bg-white p-6 "
+                    "ring-1 ring-[#E5E7EB]) or a split photo + cards layout "
+                    "like the reference example."
+                ),
+            )
     layout_issues = inspect_smart_slide_layout(html)
     if layout_issues:
         raise HTTPException(
@@ -753,6 +1023,7 @@ async def generate_smart_presentation(
     include_table_of_contents: bool,
     source_context: str = "",
     community_design_context: str = "",
+    template_design_context: str = "",
     fonts: Optional[dict[str, str]] = None,
     existing_slides: Optional[Sequence[dict[str, str]]] = None,
     existing_title: Optional[str] = None,
@@ -811,6 +1082,7 @@ async def generate_smart_presentation(
             include_table_of_contents=include_table_of_contents,
             source_context=source_context,
             community_design_context=community_design_context,
+            template_design_context=template_design_context,
             fonts=fonts,
             completed_slides=accepted_slides,
             retry_error=retry_error,

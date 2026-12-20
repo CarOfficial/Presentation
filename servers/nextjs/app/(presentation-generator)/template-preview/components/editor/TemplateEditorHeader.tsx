@@ -84,12 +84,13 @@ export function TemplateEditorHeader({
   return (
     <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-[#EDEEEF] bg-white">
       <div className="flex h-full min-w-0 flex-1 items-center gap-[12px] px-5 text-left sm:w-[347px] sm:flex-none sm:px-[24px]">
-        <button onClick={onBack} aria-label="Dashboard" type="button">
-          <img
-            src="/logo-with-bg.png"
-            alt="Presenton"
-            className="h-10 w-10 cursor-pointer object-contain"
-          />
+        <button
+          onClick={onBack}
+          aria-label="Dashboard"
+          type="button"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#101323] transition-colors hover:bg-[#F7F6F9]"
+        >
+          <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
         </button>
         <label
           className={cn(

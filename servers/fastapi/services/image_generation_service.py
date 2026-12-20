@@ -6,7 +6,7 @@ import logging
 import os
 import secrets
 from weakref import WeakKeyDictionary
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import aiohttp
 from fastapi import HTTPException
@@ -42,11 +42,14 @@ from utils.image_provider import (
     is_comfyui_selected,
     is_open_webui_selected,
     is_openai_compatible_selected,
+    is_pollinations_selected,
+    is_local_selected,
 )
 from utils.asset_directory_utils import absolute_fastapi_asset_url
 from utils.image_generation_error import normalize_image_generation_error
 from utils.provider_errors import ProviderHTTPException, ProviderResponseError, normalize_provider_error
 from utils.image_config import migrate_legacy_image_config
+from utils.local_image_generator import render_local_image
 import uuid
 
 
@@ -57,6 +60,9 @@ _IMAGE_GENERATION_LOCKS: WeakKeyDictionary[
     asyncio.AbstractEventLoop, asyncio.Lock
 ] = WeakKeyDictionary()
 DEFAULT_IMAGE_SIZE = "1024x1024"
+POLLINATIONS_PROMPT_URL = "https://image.pollinations.ai/prompt/"
+POLLINATIONS_MAX_DIMENSION = 1280
+POLLINATIONS_MAX_PROMPT_LENGTH = 800
 GPT_IMAGE_SIZES = (DEFAULT_IMAGE_SIZE, "1536x1024", "1024x1536")
 GEMINI_IMAGE_RATIOS = (
     "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"
@@ -93,6 +99,36 @@ def _closest_ratio_option(
         options,
         key=lambda option: abs(math.log(target_ratio / ratio(option))),
     )
+
+
+def _pollinations_dimensions(
+    target_size: tuple[float, float] | None,
+) -> tuple[int, int]:
+    dimensions = _target_pixel_dimensions(target_size)
+    if dimensions is None:
+        return (1024, 1024)
+    width, height = dimensions
+    scale = min(1.0, POLLINATIONS_MAX_DIMENSION / max(width, height))
+    return (
+        max(256, round(width * scale / 8) * 8),
+        max(256, round(height * scale / 8) * 8),
+    )
+
+
+def _pollinations_request(
+    prompt: str, target_size: tuple[float, float] | None
+) -> tuple[str, dict[str, str | int]]:
+    """Build a keyless Pollinations image request for the prompt and slide size."""
+    width, height = _pollinations_dimensions(target_size)
+    request_url = POLLINATIONS_PROMPT_URL + quote(
+        prompt.strip()[:POLLINATIONS_MAX_PROMPT_LENGTH], safe=""
+    )
+    return request_url, {
+        "width": width,
+        "height": height,
+        "nologo": "true",
+        "seed": secrets.randbelow(1_000_000),
+    }
 
 
 def _openai_image_size(model: str, target_size: tuple[float, float] | None) -> str:
@@ -160,6 +196,8 @@ class ImageGenerationService:
                 "comfyui": self.generate_image_comfyui,
                 "open_webui": self.generate_image_open_webui,
                 "openai_compatible": self.generate_image_openai_compatible,
+                "pollinations": self.generate_image_pollinations,
+                "local": self.generate_image_local,
             }.get(self.config.get("IMAGE_PROVIDER"))
 
         if self.is_image_generation_disabled:
@@ -185,6 +223,10 @@ class ImageGenerationService:
             return self.generate_image_open_webui
         elif is_openai_compatible_selected():
             return self.generate_image_openai_compatible
+        elif is_pollinations_selected():
+            return self.generate_image_pollinations
+        elif is_local_selected():
+            return self.generate_image_local
         return None
 
     def is_stock_provider_selected(self):
@@ -611,6 +653,56 @@ class ImageGenerationService:
             if limit <= 1:
                 return image_urls[0] if image_urls else ""
             return image_urls[:limit]
+
+    async def generate_image_local(
+        self,
+        prompt: str,
+        output_directory: str,
+        target_size: tuple[float, float] | None = None,
+    ) -> str:
+        """Render an offline abstract image. It needs no key and no network."""
+        width, height = _pollinations_dimensions(target_size)
+        image_path = os.path.join(output_directory, f"{uuid.uuid4()}.jpg")
+        await asyncio.to_thread(
+            render_local_image, prompt, width, height, image_path
+        )
+        return image_path
+
+    async def generate_image_pollinations(
+        self,
+        prompt: str,
+        output_directory: str,
+        target_size: tuple[float, float] | None = None,
+    ) -> str:
+        """Generate an image with Pollinations. It needs no API key."""
+        request_url, params = _pollinations_request(prompt, target_size)
+        print(
+            f"Pollinations image API size: {params['width']}x{params['height']}",
+            flush=True,
+        )
+        async with aiohttp.ClientSession(trust_env=True) as session:
+            response = await session.get(
+                request_url,
+                params=params,
+                timeout=aiohttp.ClientTimeout(total=300),
+            )
+            if response.status != 200:
+                error_text = await response.text()
+                raise normalize_provider_error(
+                    ProviderResponseError(response.status, error_text),
+                    provider="Pollinations",
+                    operation="image generation",
+                    source="image",
+                )
+            data = await response.read()
+
+        if not data:
+            raise Exception("Pollinations returned an empty image")
+
+        image_path = os.path.join(output_directory, f"{uuid.uuid4()}.jpg")
+        with open(image_path, "wb") as image_file:
+            image_file.write(data)
+        return image_path
 
     async def generate_image_comfyui(
         self,

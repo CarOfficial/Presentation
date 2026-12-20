@@ -74,6 +74,8 @@ async def test_image_provider(config: ImageProviderTestConfig):
             "OPENAI_COMPAT_IMAGE_BASE_URL", "OPENAI_COMPAT_IMAGE_API_KEY",
             "OPENAI_COMPAT_IMAGE_MODEL",
         ],
+        "pollinations": [],
+        "local": [],
     }
     for field in required_fields[settings["IMAGE_PROVIDER"]]:
         if not settings[field].strip():

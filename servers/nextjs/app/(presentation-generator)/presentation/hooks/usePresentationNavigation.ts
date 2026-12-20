@@ -81,23 +81,25 @@ export const usePresentationNavigation = (
     }
   }, [setIsFullscreen]);
 
+  const typeParam = searchParams.get("type") === "smart" ? "&type=smart" : "";
+
   const handlePresentExit = useCallback(() => {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => undefined);
     }
     setIsFullscreen(false);
-    router.push(`/presentation?id=${presentationId}`);
-  }, [router, presentationId, setIsFullscreen]);
+    router.push(`/presentation?id=${presentationId}${typeParam}`);
+  }, [router, presentationId, setIsFullscreen, typeParam]);
 
   const handleSlideChange = useCallback((newSlide: number, presentationData: any) => {
     if (newSlide >= 0 && newSlide < presentationData?.slides.length!) {
       setSelectedSlide(newSlide);
       router.push(
-        `/presentation?id=${presentationId}&mode=present&slide=${newSlide}`,
+        `/presentation?id=${presentationId}&mode=present&slide=${newSlide}${typeParam}`,
         { scroll: false }
       );
     }
-  }, [router, presentationId, setSelectedSlide]);
+  }, [router, presentationId, setSelectedSlide, typeParam]);
 
   return {
     isPresentMode,

@@ -202,18 +202,77 @@ class IconFinderService:
             f"/static/icons/{normalized_weight}/{filename}"
         )
 
+    def _keyword_icon_urls(self, query: str, k: int, weight: str | None) -> list[str]:
+        """Offline fallback: pick icons by matching keywords in names and tags."""
+        if not hasattr(self, "_keyword_icons"):
+            self._keyword_icons = []
+            try:
+                with open(get_resource_path("assets/icons.json"), "r", encoding="utf-8") as f:
+                    icons = json.load(f).get("icons", [])
+                for each in icons:
+                    if each.get("style") not in (None, "bold", "outline"):
+                        continue
+                    name = str(each.get("name", "")).lower()
+                    tags = [t.strip().lower() for t in str(each.get("tags", "")).split(",") if t.strip()]
+                    self._keyword_icons.append((name, set(tags)))
+            except Exception as e:
+                print(f"Icon keyword index error: {e}")
+        phrase_aliases = {
+            "machine learning": "brain",
+            "artificial intelligence": "head-circuit",
+            "language model": "chat",
+            "chatgpt": "chat",
+            "turing test": "exam",
+            "privacy": "lock",
+            "future": "rocket",
+            "doctor": "first-aid",
+            "hospital": "hospital",
+        }
+        lowered = str(query).lower().replace("_", " ").replace("-", " ")
+        for phrase, replacement in phrase_aliases.items():
+            lowered = lowered.replace(phrase, replacement)
+        tokens = [t for t in lowered.split() if len(t) > 1]
+        if not tokens or not self._keyword_icons:
+            return []
+        scored = []
+        for name, tags in self._keyword_icons:
+            score = 0
+            name_words = set(name.split("-"))
+            for token in tokens:
+                if token in name_words:
+                    score += 10
+                elif any(token in tag for tag in tags):
+                    score += 4
+                elif token in name:
+                    score += 2
+            if score > 0:
+                scored.append((score, name))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        icon_weight = normalize_icon_weight(weight)
+        seen = set()
+        urls: list[str] = []
+        for _, name in scored:
+            if name in seen:
+                continue
+            seen.add(name)
+            urls.append(self._icon_url_for_weight(name, icon_weight))
+            if len(urls) >= k:
+                break
+        return urls
+
     async def search_icons(self, query: str, k: int = 1, weight: str | None = None):
         if not self.ensure_initialized():
-            # Return empty list if vectorstore failed to initialize
-            return []
+            # No embedding model available (offline install): use keyword match.
+            return self._keyword_icon_urls(query, k, weight)
             
         try:
             icon_weight = normalize_icon_weight(weight)
             result = await asyncio.to_thread(self.vectorstore.search, query, k)
-            return [self._icon_url_for_weight(each[0], icon_weight) for each in result]
+            urls = [self._icon_url_for_weight(each[0], icon_weight) for each in result]
+            return urls or self._keyword_icon_urls(query, k, weight)
         except Exception as e:
             print(f"Icon search error: {e}")
-            return []
+            return self._keyword_icon_urls(query, k, weight)
 
 
 ICON_FINDER_SERVICE = IconFinderService()

@@ -206,6 +206,20 @@ export const IMAGE_PROVIDERS: Record<string, ImageProviderOption> = {
     apiKeyField: "OPEN_WEBUI_IMAGE_URL",
     apiKeyFieldLabel: "Open WebUI URL",
   },
+  pollinations: {
+    value: "pollinations",
+    label: "Pollinations",
+    description: "Free image generation without an API key",
+    icon: "/providers/custom.svg",
+    requiresApiKey: false,
+  },
+  local: {
+    value: "local",
+    label: "Local",
+    description: "Generate abstract images locally without an API key",
+    icon: "/providers/custom.svg",
+    requiresApiKey: false,
+  },
   openai_compatible: {
     value: "openai_compatible",
     label: "Custom",

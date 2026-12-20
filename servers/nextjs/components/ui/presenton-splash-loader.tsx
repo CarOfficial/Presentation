@@ -94,7 +94,7 @@ export function PresentonSplashLoader({
     width: "142vmax",
     height: "142vmax",
     borderRadius: "50%",
-    background: "#7a5af8",
+    background: "#0f766e",
     transform: "translate3d(-50%, -50%, 0) scale(0.001)",
     animation: `presenton-splash-surface-grow ${SPLASH_ANIMATION_MS}ms linear ${animationDelayMs}ms both`,
     willChange: "transform",
@@ -105,8 +105,14 @@ export function PresentonSplashLoader({
     position: "relative",
     zIndex: 1,
     transform: "translateZ(0)",
-    width: "min(56vw, 511.5px)",
-    aspectRatio: "1023 / 342",
+    width: "min(70vw, 560px)",
+    textAlign: "center",
+    color: "#ffffff",
+    fontFamily: "var(--font-persian)",
+    fontSize: "clamp(28px, 6vw, 58px)",
+    fontWeight: 800,
+    lineHeight: 1.5,
+    direction: "rtl",
     visibility: isWordmarkReady ? "visible" : "hidden",
   };
 
@@ -141,23 +147,7 @@ export function PresentonSplashLoader({
         aria-hidden="true"
         style={wordmarkStyle}
       >
-        <span
-          className="presenton-splash-wordmark-layer presenton-splash-wordmark-base"
-          style={{
-            ...wordmarkLayerStyle,
-            background: "#7a5af8",
-          }}
-        />
-        <span
-          className="presenton-splash-wordmark-layer presenton-splash-wordmark-reveal"
-          style={{
-            ...wordmarkLayerStyle,
-            background: "#ffffff",
-            clipPath: "circle(0 at 50% 50%)",
-            animation: `presenton-splash-text-reveal ${SPLASH_ANIMATION_MS}ms linear ${animationDelayMs}ms both`,
-            willChange: "clip-path",
-          }}
-        />
+        <span>ارائه‌ساز هوشمند</span>
       </div>
     </main>
   );

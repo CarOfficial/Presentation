@@ -55,7 +55,7 @@ export default function LocaleMenu({ variant = "rail" }: LocaleMenuProps) {
         type="button"
         disabled={isPending}
         aria-label={current.label}
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-[#EDEEEF] bg-white px-3 text-xs font-medium text-[#191919] shadow-sm transition-colors hover:bg-[#F8F8FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] focus-visible:ring-offset-2 disabled:opacity-60"
+        className="ws-pill ws-focus h-9 disabled:opacity-60"
       >
         <Globe className="h-4 w-4" aria-hidden="true" />
         {current.short}
