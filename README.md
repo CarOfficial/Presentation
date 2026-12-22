@@ -30,6 +30,18 @@
 |---|---|---|
 | ![اسلاید ۵](screenshots/rtl-page-5.png) | ![اسلاید ۶](screenshots/rtl-page-6.png) | ![PDF](screenshots/pdf-page-1.png) |
 
+### 🖼 نمونهٔ خروجی واقعی PPTX با تصاویر مدل محلی
+
+خروجی واقعی ساخته‌شده با کمترین پرامپت («هوش مصنوعی در آموزش»، ۶ اسلاید، حالت هوشمند) که پس از خروجی PPTX مستقیماً در PowerPoint رندر شده است؛ تصاویر هر اسلاید با مدل لوکال DreamShaper 8 و seed یکتا تولید شده‌اند:
+
+| اسلاید ۱ — جلد | اسلاید ۲ | اسلاید ۳ (نمودار) |
+|---|---|---|
+| ![اسلاید ۱](screenshots/presenton-smart-01.png) | ![اسلاید ۲](screenshots/presenton-smart-02.png) | ![اسلاید ۳](screenshots/presenton-smart-03.png) |
+
+| اسلاید ۴ | اسلاید ۵ | اسلاید ۶ |
+|---|---|---|
+| ![اسلاید ۴](screenshots/presenton-smart-04.png) | ![اسلاید ۵](screenshots/presenton-smart-05.png) | ![اسلاید ۶](screenshots/presenton-smart-06.png) |
+
 ---
 
 ## ✨ ویژگی‌ها
@@ -37,7 +49,8 @@
 - **ساخت ارائه از پرامپت یا سند**: موضوع را بنویسید یا فایل (PDF، Word، PowerPoint، HTML، متن و ...) پیوست کنید.
 - **دو حالت تولید**: «هوشمند» (چیدمان بر پایهٔ محتوا) و «استاندارد» (بر پایهٔ قالب انتخابی).
 - **کاملاً محلی و خصوصی**: مدل زبانی از طریق Ollama روی همین سیستم اجرا می‌شود؛ داده‌ها به اینترنت فرستاده نمی‌شوند.
-- **تولید تصویر محلی**: تولید تصویر اسلایدها با مدل محلی DreamShaper 8 (بدون کلید API و بدون شبکه) و امکان استفاده از Pollinations.
+- **تولید تصویر محلی**: تولید تصویر اسلایدها با مدل محلی DreamShaper 8 روی GPU (بدون کلید API و بدون شبکه)؛ برای هر اسلاید/تصویر یک seed یکتا و ترکیب‌بندی نورپردازی و زاویهٔ دید متفاوت اعمال می‌شود تا تصاویر تکراری نشوند. امکان استفاده از Pollinations نیز وجود دارد.
+- **درج واقعی تصاویر در PPTX**: پنل‌های تصویری (با گوشه‌های گرد، سایه و گرادیان) به‌صورت PNG شفاف و تصاویر اصلی به‌صورت JPG در فایل PPTX جاسازی می‌شوند؛ مسیر دارایی‌ها هنگام خروجی به same-origin (`/app_data/...`) نرمال‌سازی می‌شود تا کوکی نشست روی پروکسی Next.js ارسال شود و خطای 401 رخ ندهد.
 - **رابط کاربری فارسی و راست‌به‌چپ**: ترجمهٔ کامل فارسی (`fa.json`)، فونت‌های وزیرمتن و B Nazanin، و تم روشن/تیره.
 - **قالب آمادهٔ «Modern RTL»**: قالب `templates/modern-rtl` به‌صورت خودکار از قالب Modern ساخته شده و در همهٔ متن‌ها و جدول‌ها راست‌چین و فونت فارسی است.
 - **خروجی PPTX قابل ویرایش با پشتیبانی RTL**: پس‌پردازش فایل PPTX (`utils/pptx_rtl.py`) جهت راست‌به‌چپ متن‌ها و انتخاب فونت مناسب فارسی را اعمال می‌کند.
@@ -45,7 +58,8 @@
 - **ویرایشگر کشیدن و رها کردن**: ویرایش اسلایدها پیش از خروجی نهایی.
 - **احراز هویت محلی**: ورود با نام کاربری و گذرواژه (پیش‌فرض `admin` / `Admin123@`؛ از طریق متغیرهای محیطی قابل تغییر است).
 - **خروجی PDF و PPTX**: دریافت فایل نهایی از همان صفحهٔ ارائه.
-- **اجرای خودکار در ویندوز**: اسکریپت `start-presenton.ps1` همهٔ سرویس‌ها (Ollama، FastAPI، Next.js) را بالا می‌آورد.
+- **اجرای خودکار در ویندوز**: اسکریپت `start-presenton.ps1` همهٔ سرویس‌ها (Ollama، FastAPI، Next.js) را با تنظیمات لوکال از جمله `IMAGE_PROVIDER=local` بالا می‌آورد؛ اسکریپت `scripts\install-autostart.ps1` یک لانچر مخفی در Startup ویندوز می‌سازد تا پس از هر ورود به سیستم، ارائه‌ساز و مدل تصویرساز به‌صورت خودکار در پس‌زمینه فعال باشند.
+- **پاسخ‌دهی سریع‌تر در تولیدهای بعدی**: مدل تصویرساز پس از اولین بارگذاری در حافظهٔ GPU باقی می‌ماند و تصاویر اسلایدهای بعدی در چند ثانیه تولید می‌شوند.
 
 ---
 
@@ -117,6 +131,16 @@ PowerShell -ExecutionPolicy Bypass -File .\start-presenton.ps1 -NoBrowser
 
 این اسکریپت به‌صورت خودکار Ollama (در صورت نیاز)، FastAPI روی پورت ۸۰۰۰ و Next.js روی پورت ۳۲۰۰ را اجرا می‌کند و آدرس `http://localhost:3200` را باز می‌کند. لاگ‌ها در `app_data/logs/` نوشته می‌شوند.
 
+**فعال‌سازی اجرای خودکار پس از روشن شدن سیستم (بدون نیاز به ادمین):**
+
+```powershell
+PowerShell -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1
+# حذف اجرای خودکار:
+PowerShell -ExecutionPolicy Bypass -File .\scripts\uninstall-autostart.ps1
+```
+
+این اسکریپت فایل `presenton-autostart.vbs` را در پوشهٔ Startup کاربر جاری می‌سازد؛ پس از ورود به ویندوز، `start-presenton.ps1 -NoBrowser` به‌صورت مخفی اجرا می‌شود و Ollama (در صورت نبود)، FastAPI و Next.js را بالا می‌آورد. اگر سرویس‌ها از قبل در حال اجرا باشند، دوباره راه‌اندازی نمی‌شوند.
+
 **لینوکس / مک / Git Bash:**
 
 ```bash
@@ -187,8 +211,8 @@ presenton/
 │       ├── messages/         # ترجمه‌ها؛ fa.json (فارسی)، en.json و ...
 │       └── public/           # فونت‌های فارسی (وزیرمتن و B Nazanin) و لوگو
 ├── templates/                # قالب‌های ارائه؛ شامل modern-rtl
-├── scripts/                  # ابزارهای ساخت قالب، همگام‌سازی خروجی و اصلاح فونت PPTX
-├── screenshots/              # تصاویر سامانه و نمونه اسلایدها
+├── scripts/                  # ابزارهای ساخت قالب، همگام‌سازی خروجی، اصلاح فونت PPTX و نصب/حذف استارت‌آپ
+├── screenshots/              # تصاویر سامانه و نمونه اسلایدها (شامل نمونهٔ خروجی PPTX هوشمند)
 ├── start-presenton.ps1       # اجرای خودکار روی ویندوز
 ├── run-local.sh              # اجرای محلی روی لینوکس/مک
 ├── Dockerfile / docker-compose.yml
@@ -205,7 +229,11 @@ presenton/
 | ترجمه و رابط فارسی | `servers/nextjs/messages/fa.json`، `app/workspace.css`، `components/workspace/*` |
 | قالب Modern RTL | `templates/modern-rtl/`، `scripts/make-modern-rtl-template.py` |
 | پشتیبانی RTL در PPTX | `servers/fastapi/utils/pptx_rtl.py`، `scripts/fix-pptx-fonts.cjs`، `servers/nextjs/lib/pptx-font.ts` |
-| تولید تصویر محلی (DreamShaper 8) | `servers/fastapi/utils/local_image_generator.py` |
+| تولید تصویر محلی (DreamShaper 8) | `servers/fastapi/utils/local_image_generator.py`، `services/image_generation_service.py`، `models/image_prompt.py` |
+| seed یکتا و تنوع تصاویر هر اسلاید | `servers/fastapi/api/v1/ppt/endpoints/presentation.py` (`_materialize_smart_slide_images`، `_SMART_IMAGE_VARIATIONS`) |
+| پرامپت‌های تصویر و طراحی هوشمند | `servers/fastapi/utils/llm_calls/generate_smart_presentation.py` |
+| نرمال‌سازی same-origin دارایی‌ها در خروجی | `servers/nextjs/utils/api.ts`، `servers/nextjs/app/(export)/pdf-maker/PdfMakerPage.tsx` |
+| استارت‌آپ خودکار ویندوز | `scripts/install-autostart.ps1`، `scripts/uninstall-autostart.ps1`، `start-presenton.ps1` |
 | فونت‌های فارسی | `servers/nextjs/public/vendor/fonts/sans_serif/` |
 | تاریخچهٔ ارائه‌ها | `servers/nextjs/app/(presentation-generator)/history/` |
 | پشتیبانی سند HTML | `servers/fastapi/services/documents_loader.py`، `constants/documents.py` |
@@ -233,6 +261,8 @@ cd servers/fastapi
 | صفحه باز نمی‌شود | بررسی کنید پورت‌های `3200` و `8000` آزاد باشند؛ لاگ‌ها در `app_data/logs/`. |
 | خطای اتصال به مدل | `ollama serve` در حال اجرا باشد و مدل با `ollama pull` دریافت شده باشد. |
 | تصویر تولید نمی‌شود | مسیر `models/dreamshaper-8` و نصب `torch`/`diffusers` را بررسی کنید؛ یا `IMAGE_PROVIDER=pollinations` بگذارید. |
+| تصاویر در PPTX خالی یا ۴۰۱ هستند | سرویس FastAPI باید روی `127.0.0.1:8000` و Next.js روی `localhost:3200` باشد؛ مسیر دارایی‌ها در خروجی به `/app_data/...` (same-origin) تبدیل می‌شود تا از پروکسی Next.js رد شود. |
+| سرویس‌ها بعد از بوت بالا نمی‌آیند | `scripts\install-autostart.ps1` را اجرا کنید و وجود `presenton-autostart.vbs` در Startup کاربر را بررسی کنید؛ سپس `start-presenton.ps1 -NoBrowser` را دستی اجرا کنید. |
 | فونت فارسی درست نمایش داده نمی‌شود | فونت‌های وزیرمتن یا B Nazanin را روی سیستم نصب کنید؛ خروجی PPTX از فونت‌های موجود استفاده می‌کند. |
 | PDF ساخته نمی‌شود | Chrome/Chromium نصب باشد و مسیر `PUPPETEER_EXECUTABLE_PATH` درست باشد. |
 

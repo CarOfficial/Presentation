@@ -289,8 +289,10 @@ function splitPathAndSuffix(value: string): { path: string; suffix: string } {
   };
 }
 
-// Resolve backend-served asset paths to the runtime-appropriate backend path.
-export function resolveBackendAssetUrl(path?: string): string {
+function resolveBackendAssetUrlCore(
+  path?: string,
+  preferSameOrigin = false
+): string {
   if (!path) return "";
 
   const trimmedPath = path.trim();
@@ -300,12 +302,15 @@ export function resolveBackendAssetUrl(path?: string): string {
     return trimmedPath;
   }
 
+  const resolveRuntimePath = (servedPath: string): string =>
+    preferSameOrigin ? servedPath : resolveBackendPathForRuntime(servedPath);
+
   if (trimmedPath.startsWith("file:")) {
     try {
       const parsed = new URL(trimmedPath);
       const servedPath = toBackendServedPath(decodeURIComponent(parsed.pathname));
       if (hasBackendAssetPrefix(servedPath)) {
-        return resolveBackendPathForRuntime(servedPath);
+        return resolveRuntimePath(servedPath);
       }
       return trimmedPath;
     } catch {
@@ -324,7 +329,7 @@ export function resolveBackendAssetUrl(path?: string): string {
       }
       const servedPath = toBackendServedPath(parsed.pathname);
       if (hasBackendAssetPrefix(servedPath)) {
-        return resolveBackendPathForRuntime(
+        return resolveRuntimePath(
           `${servedPath}${parsed.search}${parsed.hash}`
         );
       }
@@ -337,10 +342,24 @@ export function resolveBackendAssetUrl(path?: string): string {
   const { path: pathPart, suffix } = splitPathAndSuffix(trimmedPath);
   const servedPath = toBackendServedPath(withLeadingSlash(pathPart));
   if (hasBackendAssetPrefix(servedPath)) {
-    return resolveBackendPathForRuntime(`${servedPath}${suffix}`);
+    return resolveRuntimePath(`${servedPath}${suffix}`);
   }
 
   return trimmedPath;
+}
+
+// Resolve backend-served asset paths to the runtime-appropriate backend path.
+export function resolveBackendAssetUrl(path?: string): string {
+  return resolveBackendAssetUrlCore(path, false);
+}
+
+// Always emit a same-origin path ("/app_data/..." or "/static/...") for
+// backend assets. The Next.js proxy / reverse proxy forwards those requests
+// (with the browser's session cookie) to FastAPI, which avoids cross-site
+// cookie blocking when the export browser renders on localhost while FastAPI
+// runs on 127.0.0.1.
+export function resolveSameOriginBackendAssetUrl(path?: string): string {
+  return resolveBackendAssetUrlCore(path, true);
 }
 
 export type BackendAssetLike = {
@@ -393,9 +412,59 @@ function isAssetLikeString(value: string): boolean {
   );
 }
 
-export const normalizeBackendAssetUrls = <T,>(input: T): T => {
+function isBackendAssetCandidateOrigin(origin: string): boolean {
+  if (isLocalBackendOrigin(origin)) return true;
+  // Stored slide HTML may point at the loopback FastAPI origin directly.
+  return /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(
+    origin
+  );
+}
+
+function normalizeEmbeddedBackendAssetUrls(
+  value: string,
+  preferSameOrigin = false
+): string {
+  if (
+    !value ||
+    !/https?:\/\//i.test(value) ||
+    (!value.includes("/app_data/") && !value.includes("/static/"))
+  ) {
+    return value;
+  }
+
+  return value.replace(/https?:\/\/[^\s"'<>)]+/gi, (candidate) => {
+    if (!candidate.includes("/app_data/") && !candidate.includes("/static/")) {
+      return candidate;
+    }
+    try {
+      const parsed = new URL(candidate);
+      if (!isBackendAssetCandidateOrigin(parsed.origin)) return candidate;
+    } catch {
+      return candidate;
+    }
+    return resolveBackendAssetUrlCore(candidate, preferSameOrigin);
+  });
+}
+
+export type NormalizeBackendAssetUrlsOptions = {
+  /**
+   * Emit same-origin paths ("/app_data/...") instead of direct FastAPI origin
+   * URLs. Used by the export renderer so the browser session cookie is sent
+   * to the Next.js proxy on the page origin.
+   */
+  preferSameOrigin?: boolean;
+};
+
+export const normalizeBackendAssetUrls = <T,>(
+  input: T,
+  options?: NormalizeBackendAssetUrlsOptions
+): T => {
+  const preferSameOrigin = options?.preferSameOrigin === true;
+
   if (Array.isArray(input)) {
-    return input.map((item) => normalizeBackendAssetUrls(item)) as T;
+    return input.map((item) =>
+      normalizeBackendAssetUrls(item, options)
+    ) as T;
   }
 
   if (input && typeof input === "object") {
@@ -406,9 +475,9 @@ export const normalizeBackendAssetUrls = <T,>(input: T): T => {
       normalized[key] =
         typeof value === "string"
           ? isAssetLikeString(value)
-            ? resolveBackendAssetUrl(value)
-            : value
-          : normalizeBackendAssetUrls(value);
+            ? resolveBackendAssetUrlCore(value, preferSameOrigin)
+            : normalizeEmbeddedBackendAssetUrls(value, preferSameOrigin)
+          : normalizeBackendAssetUrls(value, options);
     }
     return normalized as T;
   }

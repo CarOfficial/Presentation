@@ -188,7 +188,9 @@ const PresentationPage = ({ presentation_id, exportCookie }: PresentationPagePro
       const data = effectiveExportCookie
         ? await fetchPresentationForExport(presentation_id, effectiveExportCookie)
         : await DashboardApi.getPresentation(presentation_id);
-      const normalizedData = normalizeBackendAssetUrls(data);
+      const normalizedData = normalizeBackendAssetUrls(data, {
+        preferSameOrigin: true,
+      });
       dispatch(setPresentationData(normalizedData));
 
       if (normalizedData.fonts) {

@@ -211,6 +211,17 @@ Photographic images (mandatory):
 - data-image-prompt must be an English, vivid and concrete visual description
   with subject, environment, lighting and mood. Do not mention text, logos,
   charts, screenshots, UI or watermarks in the described image.
+- Every image placeholder on every slide MUST have its own unique, specific
+  prompt tailored to that slide's topic and title. Never reuse the same prompt
+  (or near-identical wording) on two slides. Vary the subject, camera angle,
+  environment, time of day and color mood so the deck feels richly illustrated.
+- Prefer concrete photographic scenes that relate to the slide content (for
+  example a specific facility, landscape, laboratory, city, team activity or
+  object). Avoid vague filler prompts such as "technology background".
+- Prefer wide environmental, architectural or object-focused scenes where
+  people appear small in the frame or from behind. Avoid close-up portraits of
+  individual faces, avoid children, and never describe revealing clothing. Each
+  image must be one single cohesive scene, not a collage or split panel.
 - data-image-aspect is landscape (wide panel), portrait (tall panel) or square
   (card).
 - Put each img inside a fixed-size container, for example

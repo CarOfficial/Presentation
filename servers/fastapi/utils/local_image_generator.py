@@ -104,8 +104,23 @@ def get_local_pipeline_error() -> str:
     return _PIPELINE_ERROR
 
 
+def _resolve_seed(prompt: str, seed: int | None, mod: int) -> int:
+    """Return a stable non-negative seed.
+
+    An explicit seed wins so the same prompt can be rendered into different
+    images for different slides; otherwise fall back to the prompt hash.
+    """
+    if seed is not None:
+        return int(seed) % mod
+    return int(hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:8], 16) % mod
+
+
 def render_local_sdxl_image(
-    prompt: str, width: int, height: int, destination: str
+    prompt: str,
+    width: int,
+    height: int,
+    destination: str,
+    seed: int | None = None,
 ) -> str | None:
     """Render a real AI image with the downloaded local diffusion model."""
     pipeline = _get_local_pipeline()
@@ -120,18 +135,19 @@ def render_local_sdxl_image(
         else:
             gen_width = max(384, min(768, round(width / 64) * 64))
             gen_height = max(384, min(768, round(height / 64) * 64))
-        seed = int(hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:8], 16)
+        resolved_seed = _resolve_seed(prompt, seed, 2**31 - 1)
         generator = torch.Generator(
             device="cuda" if torch.cuda.is_available() else "cpu"
-        ).manual_seed(seed % (2**31 - 1))
+        ).manual_seed(resolved_seed)
         styled_prompt = (
-            f"{prompt}, stunning professional presentation slide visual, "
-            "clean modern composition, rich colors, sharp details, "
-            "cinematic lighting, no text, no watermark"
+            f"{prompt}, professional editorial photograph, single cohesive scene, "
+            "clean modern composition, rich natural colors, sharp details, "
+            "cinematic lighting, high dynamic range, no text, no watermark"
         )
         negative_prompt = (
-            "low quality, blurry, distorted, text, letters, watermark, logo, "
-            "ugly, deformed, extra limbs, worst quality"
+            "split screen, collage, diptych, triptych, multiple panels, seam, "
+            "border, frame, low quality, blurry, distorted, deformed, extra limbs, "
+            "text, letters, watermark, logo, ugly, worst quality"
         )
         with _GENERATION_LOCK:
             image = pipeline(
@@ -216,14 +232,21 @@ def _gradient(width: int, height: int, start, end, angle: float) -> Image.Image:
 
 
 def _render_abstract_image(
-    prompt: str, width: int, height: int, destination: str
+    prompt: str,
+    width: int,
+    height: int,
+    destination: str,
+    seed: int | None = None,
 ) -> str:
     """Draw an abstract image for the prompt and save it as a JPEG."""
     image_width = _clamp_dimension(width)
     image_height = _clamp_dimension(height)
-    seed = int(hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12], 16)
-    rng = random.Random(seed)
-    dark, light, accents = _palette(seed)
+    digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12]
+    base_seed = int(digest, 16)
+    if seed is not None:
+        base_seed = (base_seed ^ (int(seed) * 2654435761)) & 0xFFFFFFFFFFFF
+    rng = random.Random(base_seed)
+    dark, light, accents = _palette(base_seed)
 
     canvas = _gradient(
         image_width,
@@ -278,10 +301,14 @@ def _render_abstract_image(
 
 
 def render_local_image(
-    prompt: str, width: int, height: int, destination: str
+    prompt: str,
+    width: int,
+    height: int,
+    destination: str,
+    seed: int | None = None,
 ) -> str:
     """Render with the local SDXL model. Fall back to abstract art on any error."""
-    ai_result = render_local_sdxl_image(prompt, width, height, destination)
+    ai_result = render_local_sdxl_image(prompt, width, height, destination, seed)
     if ai_result:
         return ai_result
-    return _render_abstract_image(prompt, width, height, destination)
+    return _render_abstract_image(prompt, width, height, destination, seed)

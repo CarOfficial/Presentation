@@ -261,12 +261,12 @@ class ImageGenerationService:
         try:
             if is_parallel_image_generation_enabled():
                 image_path = await self._call_image_provider(
-                    image_prompt, prompt.target_size
+                    image_prompt, prompt.target_size, seed=prompt.seed
                 )
             else:
                 async with _get_image_generation_lock():
                     image_path = await self._call_image_provider(
-                        image_prompt, prompt.target_size
+                        image_prompt, prompt.target_size, seed=prompt.seed
                     )
             if image_path:
                 if image_path.startswith("http"):
@@ -296,10 +296,32 @@ class ImageGenerationService:
             raise normalized_error from e
 
     async def _call_image_provider(
-        self, image_prompt: str, target_size: tuple[float, float] | None
+        self,
+        image_prompt: str,
+        target_size: tuple[float, float] | None,
+        seed: int | None = None,
     ) -> str:
         if self.is_stock_provider_selected():
             return await self.image_gen_func(image_prompt)
+        config = getattr(self, "config", None)
+        is_local_provider = (
+            config.get("IMAGE_PROVIDER") == "local"
+            if config is not None
+            else is_local_selected()
+        )
+        if is_local_provider:
+            # Only the offline diffusion renderer accepts an explicit seed;
+            # every other provider keeps its original call signature.
+            if target_size is not None:
+                return await self.image_gen_func(
+                    image_prompt,
+                    self.output_directory,
+                    target_size=target_size,
+                    seed=seed,
+                )
+            return await self.image_gen_func(
+                image_prompt, self.output_directory, seed=seed
+            )
         if target_size is not None:
             return await self.image_gen_func(
                 image_prompt, self.output_directory, target_size=target_size
@@ -659,12 +681,13 @@ class ImageGenerationService:
         prompt: str,
         output_directory: str,
         target_size: tuple[float, float] | None = None,
+        seed: int | None = None,
     ) -> str:
-        """Render an offline abstract image. It needs no key and no network."""
+        """Render an image offline with the local diffusion model."""
         width, height = _pollinations_dimensions(target_size)
         image_path = os.path.join(output_directory, f"{uuid.uuid4()}.jpg")
         await asyncio.to_thread(
-            render_local_image, prompt, width, height, image_path
+            render_local_image, prompt, width, height, image_path, seed
         )
         return image_path
 

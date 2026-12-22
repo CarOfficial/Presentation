@@ -2,6 +2,7 @@ import asyncio
 import copy
 from datetime import datetime
 from html import unescape as html_unescape
+import hashlib
 import json
 import logging
 import random
@@ -1967,6 +1968,16 @@ _SMART_IMAGE_ASPECT_SIZES: dict[str, tuple[float, float]] = {
     "portrait": (768.0, 1024.0),
     "square": (800.0, 800.0),
 }
+_SMART_IMAGE_VARIATIONS: tuple[str, ...] = (
+    "wide establishing shot, bright natural daylight, crisp editorial photography, single cohesive scene, high detail",
+    "medium shot with shallow depth of field, warm golden-hour glow, rich color grading, single cohesive scene",
+    "dramatic low-angle perspective, soft volumetric light, deep teal and blue palette, single cohesive scene",
+    "high-angle architectural composition, clean minimal environment, airy pastel tones, single cohesive scene",
+    "candid eye-level view, soft window light, balanced warm neutral colors, single cohesive scene",
+    "cinematic wide composition, sunset rim lighting, saturated amber and violet tones, single cohesive scene",
+    "close detail shot with soft bokeh background, cool morning light, fresh cyan accents, single cohesive scene",
+    "symmetrical balanced composition, diffused overcast light, elegant muted palette, single cohesive scene",
+)
 
 
 def _smart_template_fonts(template: Optional[TemplateV2]) -> Optional[dict[str, str]]:
@@ -2051,6 +2062,8 @@ def _smart_image_with_src(tag: str, url: str) -> str:
 async def _materialize_smart_slide_images(
     html: str,
     image_generation_service: ImageGenerationService,
+    *,
+    slide_index: int | None = None,
 ) -> str:
     """Generate local images for data-image-prompt placeholders in a Smart slide."""
     tags = [
@@ -2063,15 +2076,39 @@ async def _materialize_smart_slide_images(
         return html
     if image_generation_service.is_image_generation_disabled or not image_generation_service.image_gen_func:
         return html
-    for tag in tags:
+    for image_index, tag in enumerate(tags):
         prompt = _smart_image_attr(tag, "data-image-prompt").strip()
         aspect = _smart_image_attr(tag, "data-image-aspect").strip().lower()
         width, height = _SMART_IMAGE_ASPECT_SIZES.get(
             aspect, _SMART_IMAGE_ASPECT_SIZES["landscape"]
         )
+        # The language model may reuse the same placeholder caption on several
+        # slides. Seed each image from its slide position, image position and
+        # prompt so every placeholder renders a distinct picture instead of
+        # identical copies of the same diffusion output.
+        seed_basis = (
+            f"{slide_index if slide_index is not None else 'slides'}:"
+            f"{image_index}:{prompt}"
+        )
+        seed = (
+            int(hashlib.sha256(seed_basis.encode("utf-8")).hexdigest()[:8], 16)
+            % (2**31 - 1)
+        )
+        # Photographic style modifiers rotated by slide position so even a
+        # reused caption gets a different camera, lighting and color mood.
+        variation = _SMART_IMAGE_VARIATIONS[
+            ((slide_index if slide_index is not None else 0) + image_index)
+            % len(_SMART_IMAGE_VARIATIONS)
+        ]
+        styled_prompt = f"{prompt}, {variation}"
         try:
             generated = await image_generation_service.generate_image(
-                ImagePrompt(prompt=prompt, target_width=width, target_height=height)
+                ImagePrompt(
+                    prompt=styled_prompt,
+                    target_width=width,
+                    target_height=height,
+                    seed=seed,
+                )
             )
             if isinstance(generated, ImageAsset):
                 url = filesystem_image_path_to_app_data_url(generated.path)
@@ -2242,7 +2279,7 @@ async def stream_smart_presentation(
                     ("status", f"Generating images for slide {index + 1}")
                 )
                 slide_html = await _materialize_smart_slide_images(
-                    slide_html, image_generation_service
+                    slide_html, image_generation_service, slide_index=index
                 )
             materialized_html[index] = slide_html
             streamed_slide = streamed_slides.get(index)
