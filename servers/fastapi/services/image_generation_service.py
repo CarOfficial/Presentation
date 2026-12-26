@@ -49,7 +49,7 @@ from utils.asset_directory_utils import absolute_fastapi_asset_url
 from utils.image_generation_error import normalize_image_generation_error
 from utils.provider_errors import ProviderHTTPException, ProviderResponseError, normalize_provider_error
 from utils.image_config import migrate_legacy_image_config
-from utils.local_image_generator import render_local_image
+from utils.local_image_generator import render_local_image, render_local_img2img_image
 import uuid
 
 
@@ -690,6 +690,92 @@ class ImageGenerationService:
             render_local_image, prompt, width, height, image_path, seed
         )
         return image_path
+
+    async def generate_edited_image(
+        self,
+        *,
+        source_image_path: str,
+        prompt: str,
+        strength: float = 0.55,
+        target_size: tuple[float, float] | None = None,
+        seed: int | None = None,
+    ) -> ImageAsset:
+        """Edit an existing image with a natural-language prompt (local img2img)."""
+        cleaned_prompt = (prompt or "").strip()
+        if not cleaned_prompt:
+            raise HTTPException(
+                status_code=400, detail="A prompt is required to edit the image"
+            )
+        config = getattr(self, "config", None)
+        is_local_provider = (
+            config.get("IMAGE_PROVIDER") == "local"
+            if config is not None
+            else is_local_selected()
+        )
+        if not is_local_provider:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Prompt-based image editing is available with the local "
+                    "image provider."
+                ),
+            )
+        if self.is_image_generation_disabled:
+            raise HTTPException(
+                status_code=400, detail="Image generation is disabled"
+            )
+        try:
+            from PIL import Image as PILImage
+
+            if target_size is not None:
+                width, height = _target_pixel_dimensions(target_size) or (1024, 576)
+            else:
+                with PILImage.open(source_image_path) as source:
+                    width, height = source.size
+            clamped_strength = max(0.2, min(0.85, float(strength)))
+            os.makedirs(self.output_directory, exist_ok=True)
+            image_path = os.path.join(self.output_directory, f"{uuid.uuid4()}.jpg")
+            async with _get_image_generation_lock():
+                edited_path = await asyncio.to_thread(
+                    render_local_img2img_image,
+                    cleaned_prompt,
+                    width,
+                    height,
+                    image_path,
+                    source_image_path,
+                    clamped_strength,
+                    seed,
+                )
+            if not edited_path:
+                # Local img2img unavailable (for example a provider whose model
+                # folder has no img2img pipeline): regenerate from the prompt.
+                edited_path = await self._call_image_provider(
+                    f"{cleaned_prompt}, faithful edited version of the reference scene",
+                    (width, height),
+                    seed=seed,
+                )
+            if not edited_path or not os.path.exists(edited_path):
+                raise RuntimeError("The image editor did not return an image file")
+            return ImageAsset(
+                path=edited_path,
+                is_uploaded=False,
+                extras={
+                    "prompt": cleaned_prompt,
+                    "kind": "edited",
+                    "source_path": source_image_path,
+                    "strength": clamped_strength,
+                },
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            normalized_error = normalize_image_generation_error(e)
+            logging.getLogger(__name__).warning(
+                "Image edit failed: exception=%s", type(e).__name__
+            )
+            if normalized_error is e:
+                raise
+            raise normalized_error from e
 
     async def generate_image_pollinations(
         self,

@@ -5,10 +5,12 @@ from html import unescape as html_unescape
 import hashlib
 import json
 import logging
+import os
 import random
 import re
 import traceback
 from typing import Annotated, Any, List, Literal, Optional, Tuple
+from urllib.parse import urlparse
 import dirtyjson
 from fastapi import (
     APIRouter,
@@ -45,6 +47,7 @@ from models.presentation_with_slides import (
     PresentationWithSlides,
 )
 from services.documents_loader import DocumentsLoader
+from services.source_image_extractor import SourceImage, extract_source_images
 from services.provider_settings import get_provider_settings
 from services.chat.slide_ui_helpers import _normalize_generated_image_fit
 from services.temp_file_service import TEMP_FILE_SERVICE
@@ -2029,6 +2032,14 @@ def _smart_template_design_context(template: Optional[TemplateV2]) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def _same_origin_asset_url(path: str) -> str:
+    """Return a same-origin /app_data/... URL used in the model's source-image list."""
+    url = filesystem_image_path_to_app_data_url(path)
+    if url.startswith(("http://", "https://")):
+        return urlparse(url).path or url
+    return url
+
+
 def _smart_image_attr(tag: str, name: str) -> str:
     match = re.search(
         rf"\b{re.escape(name)}\s*=\s*(?:\"([^\"]*)\"|'([^']*)')",
@@ -2059,13 +2070,37 @@ def _smart_image_with_src(tag: str, url: str) -> str:
     return f'{body} src="{url}"{closing}'
 
 
+def _smart_slide_ascii_title(html: str) -> str:
+    """Return the first short English heading from a Smart slide, if any."""
+    match = re.search(r"<h[1-3]\b[^>]*>(.*?)</h[1-3]>", html, re.IGNORECASE | re.DOTALL)
+    if not match:
+        return ""
+    title = html_unescape(re.sub(r"<[^>]+>", " ", match.group(1)))
+    title = " ".join(title.split())
+    if not title or not title.isascii():
+        return ""
+    return title[:90]
+
+
 async def _materialize_smart_slide_images(
     html: str,
     image_generation_service: ImageGenerationService,
     *,
     slide_index: int | None = None,
 ) -> str:
-    """Generate local images for data-image-prompt placeholders in a Smart slide."""
+    """Fill Smart image placeholders and make source-image URLs browser ready."""
+    # Real images extracted from the user's source files are listed for the
+    # model with same-origin /app_data/... URLs (absolute external URLs are
+    # rejected by the slide validator). Rewrite them to the same absolute
+    # backend URL form that generated slide images use so the browser can load
+    # them from the Next.js origin.
+    for tag in _SMART_IMAGE_TAG_RE.findall(html):
+        src = _smart_image_attr(tag, "src").strip()
+        if src.startswith("/app_data/"):
+            absolute = normalize_slide_asset_url(src)
+            if absolute and absolute != src:
+                html = html.replace(tag, _smart_image_with_src(tag, absolute), 1)
+
     tags = [
         tag
         for tag in _SMART_IMAGE_TAG_RE.findall(html)
@@ -2076,8 +2111,18 @@ async def _materialize_smart_slide_images(
         return html
     if image_generation_service.is_image_generation_disabled or not image_generation_service.image_gen_func:
         return html
+    slide_title = _smart_slide_ascii_title(html)
     for image_index, tag in enumerate(tags):
         prompt = _smart_image_attr(tag, "data-image-prompt").strip()
+        if (
+            slide_title
+            and slide_title.lower() not in prompt.lower()
+            and len(prompt.split()) < 24
+            and image_index == 0
+        ):
+            # Keep short captions anchored to the slide's actual subject so
+            # the illustration matches what the slide talks about.
+            prompt = f"{prompt}, illustrating: {slide_title}"
         aspect = _smart_image_attr(tag, "data-image-aspect").strip().lower()
         width, height = _SMART_IMAGE_ASPECT_SIZES.get(
             aspect, _SMART_IMAGE_ASPECT_SIZES["landscape"]
@@ -2211,6 +2256,7 @@ async def stream_smart_presentation(
         reference_fonts = merge_reference_fonts(references)
 
         source_parts: list[str] = []
+        source_images: list[SourceImage] = []
         if presentation.file_paths:
             yield SSEStatusResponse(status="Reading source documents").to_string()
             documents_loader = DocumentsLoader(
@@ -2221,6 +2267,61 @@ async def stream_smart_presentation(
                 TEMP_FILE_SERVICE.create_temp_dir()
             )
             source_parts.extend(document for document in documents_loader.documents if document)
+            # Reuse images extracted by an earlier attempt for this deck so a
+            # resumed SSE stream does not duplicate files or library entries.
+            existing_uploaded = list(
+                await sql_session.scalars(
+                    select(ImageAsset).where(ImageAsset.is_uploaded == True)
+                )
+            )
+            for asset in existing_uploaded:
+                extras = asset.extras or {}
+                if (
+                    extras.get("source") != "input_file"
+                    or extras.get("presentation_id") != str(presentation_id)
+                    or not os.path.isfile(asset.path)
+                ):
+                    continue
+                source_images.append(
+                    SourceImage(
+                        key=str(extras.get("key") or f"src-{len(source_images) + 1}"),
+                        path=asset.path,
+                        url=_same_origin_asset_url(asset.path),
+                        caption=str(extras.get("caption") or ""),
+                        source_file=str(extras.get("source_file") or ""),
+                        width=int(extras.get("width") or 1024),
+                        height=int(extras.get("height") or 768),
+                    )
+                )
+            if not source_images:
+                try:
+                    extracted_images = await asyncio.to_thread(
+                        extract_source_images, list(presentation.file_paths)
+                    )
+                except Exception:
+                    extracted_images = []
+                    logger.warning("Source image extraction failed", exc_info=True)
+                for extracted in extracted_images:
+                    source_images.append(extracted)
+                    sql_session.add(
+                        ImageAsset(
+                            path=extracted.path,
+                            is_uploaded=True,
+                            extras={
+                                "source": "input_file",
+                                "presentation_id": str(presentation_id),
+                                "source_file": extracted.source_file,
+                                "caption": extracted.caption,
+                                "key": extracted.key,
+                                "width": extracted.width,
+                                "height": extracted.height,
+                            },
+                        )
+                    )
+                if source_images:
+                    yield SSEStatusResponse(
+                        status=f"Found {len(source_images)} images in the input files"
+                    ).to_string()
 
         if presentation.web_search:
             yield SSEStatusResponse(status="Searching the web").to_string()
@@ -2270,14 +2371,21 @@ async def stream_smart_presentation(
             if index < 0 or index >= slide_count:
                 return
             slide_html = slide["html"]
-            if any(
+            slide_tags = _SMART_IMAGE_TAG_RE.findall(slide_html)
+            needs_image_generation = any(
                 _smart_image_attr(tag, "data-image-prompt").strip()
                 and not _smart_image_attr(tag, "src").strip()
-                for tag in _SMART_IMAGE_TAG_RE.findall(slide_html)
-            ):
+                for tag in slide_tags
+            )
+            has_relative_source_image = any(
+                _smart_image_attr(tag, "src").strip().startswith("/app_data/")
+                for tag in slide_tags
+            )
+            if needs_image_generation:
                 await generation_events.put(
                     ("status", f"Generating images for slide {index + 1}")
                 )
+            if needs_image_generation or has_relative_source_image:
                 slide_html = await _materialize_smart_slide_images(
                     slide_html, image_generation_service, slide_index=index
                 )
@@ -2373,6 +2481,14 @@ async def stream_smart_presentation(
                 on_slide=emit_slide,
                 on_metrics=emit_metrics,
                 on_retry=emit_retry,
+                source_images=[
+                    {
+                        "id": image.key,
+                        "src": _same_origin_asset_url(image.path),
+                        "description": image.caption,
+                    }
+                    for image in source_images
+                ],
             )
         )
 

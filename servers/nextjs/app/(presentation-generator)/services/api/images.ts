@@ -86,6 +86,26 @@ export class ImagesApi {
     ) as string;
   }
 
+  static async editImage(params: {
+    imageUrl: string;
+    prompt: string;
+    strength?: number;
+  }): Promise<ImageAssetResponse> {
+    const response = await apiFetch(getApiUrl(`/api/v1/ppt/images/edit`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image_url: params.imageUrl,
+        prompt: params.prompt,
+        strength: params.strength ?? 0.55,
+      }),
+    });
+    return (await ApiResponseHandler.handleResponse(
+      response,
+      "Failed to edit image",
+    )) as ImageAssetResponse;
+  }
+
   static async deleteImage(image_id: string): Promise<{success: boolean, message?: string}> {
     try {
       const response = await apiFetch(getApiUrl(`/api/v1/ppt/images/${image_id}`), {

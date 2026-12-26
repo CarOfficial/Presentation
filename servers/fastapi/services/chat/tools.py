@@ -377,7 +377,11 @@ class ChatTools:
             ),
             Tool(
                 name="generateAssets",
-                description="Generate one or more image/icon assets for slide edits.",
+                description=(
+                    "Generate one or more image/icon assets for slide edits. To "
+                    "edit an existing slide image with a prompt, pass its src as "
+                    "source_image_url with the requested change in prompt."
+                ),
                 schema=GenerateAssetsInput,
                 strict=False,
             ),
@@ -428,7 +432,10 @@ class ChatTools:
                 name="generateAssets",
                 description=(
                     "Generate image or icon assets before inserting new visual URLs "
-                    "into Smart slide HTML."
+                    "into Smart slide HTML. To edit an existing slide image with a "
+                    "prompt, pass its src as source_image_url together with the "
+                    "requested change in prompt, then update the slide HTML with the "
+                    "returned url."
                 ),
                 schema=GenerateAssetsInput,
                 strict=False,
@@ -774,7 +781,11 @@ class ChatTools:
         generated_assets: list[dict[str, Any]] = []
 
         for index, asset in enumerate(payload.assets):
-            if asset.kind == "image":
+            if asset.kind == "image" and asset.source_image_url:
+                url = await self._memory.edit_image(
+                    asset.prompt, asset.source_image_url, asset.strength
+                )
+            elif asset.kind == "image":
                 url = await self._memory.generate_image(asset.prompt)
             else:
                 url = await self._memory.generate_icon(asset.prompt)
@@ -802,6 +813,7 @@ class ChatTools:
                 index=payload.index,
                 replace_old_slide_at_index=payload.replace_old_slide_at_index,
                 speaker_note=payload.speaker_note,
+                generated_assets=list(self._generated_assets),
             )
 
         payload_args = json.loads(json.dumps(dict(args), ensure_ascii=False))

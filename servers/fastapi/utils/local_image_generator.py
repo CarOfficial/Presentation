@@ -20,6 +20,7 @@ MIN_DIMENSION = 256
 
 _DEFAULT_MODEL_DIR = Path(__file__).resolve().parents[3] / "models" / "dreamshaper-8"
 _PIPELINE = None
+_IMG2IMG_PIPELINE = None
 _PIPELINE_LOCK = threading.Lock()
 # Run one diffusion call at a time to keep GPU memory stable when several
 # slides ask for images at the same time.
@@ -173,6 +174,114 @@ def render_local_sdxl_image(
     except Exception as exc:
         print(
             f"[local_image_generator] image render failed: {type(exc).__name__}: {exc}",
+            flush=True,
+        )
+        return None
+
+
+def _get_local_img2img_pipeline():
+    """Build an image-to-image pipeline that shares the loaded txt2img weights."""
+    global _IMG2IMG_PIPELINE
+    base = _get_local_pipeline()
+    if base is None:
+        return None
+    if _IMG2IMG_PIPELINE is not None:
+        return _IMG2IMG_PIPELINE
+    with _PIPELINE_LOCK:
+        if _IMG2IMG_PIPELINE is not None:
+            return _IMG2IMG_PIPELINE
+        try:
+            from diffusers import AutoPipelineForImage2Image
+
+            pipeline = AutoPipelineForImage2Image.from_pipe(base)
+            if hasattr(pipeline, "set_progress_bar_config"):
+                pipeline.set_progress_bar_config(disable=True)
+            _IMG2IMG_PIPELINE = pipeline
+        except Exception as exc:
+            print(
+                f"[local_image_generator] img2img pipeline init failed: "
+                f"{type(exc).__name__}: {exc}",
+                flush=True,
+            )
+            _IMG2IMG_PIPELINE = None
+    return _IMG2IMG_PIPELINE
+
+
+def _fit_cover(image: Image.Image, target_width: int, target_height: int) -> Image.Image:
+    source_width, source_height = image.size
+    if source_width <= 0 or source_height <= 0:
+        return image.resize((target_width, target_height), Image.LANCZOS)
+    scale = max(target_width / source_width, target_height / source_height)
+    resized_width = max(target_width, round(source_width * scale))
+    resized_height = max(target_height, round(source_height * scale))
+    resized = image.resize((resized_width, resized_height), Image.LANCZOS)
+    left = (resized_width - target_width) // 2
+    top = (resized_height - target_height) // 2
+    return resized.crop((left, top, left + target_width, top + target_height))
+
+
+def render_local_img2img_image(
+    prompt: str,
+    width: int,
+    height: int,
+    destination: str,
+    source_image_path: str,
+    strength: float = 0.55,
+    seed: int | None = None,
+) -> str | None:
+    """Edit an existing image with the local diffusion model (image-to-image).
+
+    The source image keeps its composition and subject while the prompt changes
+    details such as colors, lighting, background or style. Returns None when
+    the local img2img pipeline is unavailable so callers can fall back.
+    """
+    pipeline = _get_local_img2img_pipeline()
+    if pipeline is None:
+        return None
+    try:
+        import torch
+
+        with Image.open(source_image_path) as opened:
+            source = opened.convert("RGB")
+        if torch.cuda.is_available():
+            gen_width = max(512, min(1152, round(width / 8) * 8))
+            gen_height = max(512, min(1152, round(height / 8) * 8))
+        else:
+            gen_width = max(384, min(768, round(width / 8) * 8))
+            gen_height = max(384, min(768, round(height / 8) * 8))
+        source = _fit_cover(source, gen_width, gen_height)
+        resolved_strength = max(0.2, min(0.85, float(strength)))
+        resolved_seed = _resolve_seed(prompt, seed, 2**31 - 1)
+        generator = torch.Generator(
+            device="cuda" if torch.cuda.is_available() else "cpu"
+        ).manual_seed(resolved_seed)
+        styled_prompt = (
+            f"{prompt}, keep the main subject and overall composition consistent "
+            "with the reference image, professional editorial photograph, clean "
+            "modern look, rich natural colors, sharp details, no text, no watermark"
+        )
+        negative_prompt = (
+            "split screen, collage, diptych, multiple panels, seam, border, frame, "
+            "low quality, blurry, distorted, deformed, extra limbs, text, letters, "
+            "watermark, logo, ugly, worst quality"
+        )
+        with _GENERATION_LOCK:
+            image = pipeline(
+                prompt=styled_prompt,
+                negative_prompt=negative_prompt,
+                image=source,
+                strength=resolved_strength,
+                guidance_scale=7.0,
+                num_inference_steps=30,
+                generator=generator,
+            ).images[0]
+            # Run under the generation lock because from_pipe shares weights
+            # and CUDA state with the txt2img pipeline.
+        image.convert("RGB").save(destination, "JPEG", quality=92, optimize=True)
+        return destination
+    except Exception as exc:
+        print(
+            f"[local_image_generator] image edit failed: {type(exc).__name__}: {exc}",
             flush=True,
         )
         return None

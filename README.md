@@ -50,6 +50,8 @@
 - **دو حالت تولید**: «هوشمند» (چیدمان بر پایهٔ محتوا) و «استاندارد» (بر پایهٔ قالب انتخابی).
 - **کاملاً محلی و خصوصی**: مدل زبانی از طریق Ollama روی همین سیستم اجرا می‌شود؛ داده‌ها به اینترنت فرستاده نمی‌شوند.
 - **تولید تصویر محلی**: تولید تصویر اسلایدها با مدل محلی DreamShaper 8 روی GPU (بدون کلید API و بدون شبکه)؛ برای هر اسلاید/تصویر یک seed یکتا و ترکیب‌بندی نورپردازی و زاویهٔ دید متفاوت اعمال می‌شود تا تصاویر تکراری نشوند. امکان استفاده از Pollinations نیز وجود دارد.
+- **استفاده از تصاویر واقعی فایل ورودی**: هنگام ساخت ارائه از فایل‌های PPTX، DOCX، PDF، Markdown/HTML و فایل‌های تصویری، تصاویر موجود در فایل به‌صورت خودکار استخراج، حذف تکراری و در کتابخانهٔ تصاویر ذخیره می‌شوند؛ مدل هر تصویر واقعی را متناسب با موضوع اسلاید انتخاب می‌کند و برای اسلایدهایی که تصویر مناسبی ندارند تصویر تازه تولید می‌شود.
+- **ویرایش تصویر با پرامپت**: در ویرایشگر تصویر (تب Edit ← بخش «Edit image with AI prompt») می‌توان تصویر فعلی را با یک دستور متنی (مثلاً «به منظرهٔ غروب تبدیل کن») با روش img2img لوکال ویرایش کرد؛ همچنین از طریق چت ارائه (ابزار `generateAssets` با `source_image_url`) می‌توان تصویر اسلاید را با پرامپت تغییر داد.
 - **درج واقعی تصاویر در PPTX**: پنل‌های تصویری (با گوشه‌های گرد، سایه و گرادیان) به‌صورت PNG شفاف و تصاویر اصلی به‌صورت JPG در فایل PPTX جاسازی می‌شوند؛ مسیر دارایی‌ها هنگام خروجی به same-origin (`/app_data/...`) نرمال‌سازی می‌شود تا کوکی نشست روی پروکسی Next.js ارسال شود و خطای 401 رخ ندهد.
 - **رابط کاربری فارسی و راست‌به‌چپ**: ترجمهٔ کامل فارسی (`fa.json`)، فونت‌های وزیرمتن و B Nazanin، و تم روشن/تیره.
 - **قالب آمادهٔ «Modern RTL»**: قالب `templates/modern-rtl` به‌صورت خودکار از قالب Modern ساخته شده و در همهٔ متن‌ها و جدول‌ها راست‌چین و فونت فارسی است.
@@ -190,7 +192,7 @@ docker compose up -d
 3. حالت تولید را انتخاب کنید: **هوشمند** یا **استاندارد**.
 4. تعداد اسلاید، زبان و قالب را تعیین کنید. قالب **Modern RTL** برای ارائهٔ فارسی مناسب است.
 5. دکمهٔ ساخت را بزنید. ابتدا رئوس مطالب (Outline) ساخته می‌شود، سپس اسلایدها با تصویر و متن تولید می‌شوند.
-6. در ویرایشگر، اسلایدها را بازبینی و ویرایش کنید.
+6. در ویرایشگر، اسلایدها را بازبینی و ویرایش کنید. برای تغییر تصاویر، روی تصویر کلیک کنید و در تب **Edit** پرامپت تغییر را بنویسید؛ یا از چت ارائه بخواهید متن، چیدمان یا تصویر را ویرایش کند.
 7. خروجی را به‌صورت **PPTX** یا **PDF** دریافت کنید.
 
 ---
@@ -230,6 +232,8 @@ presenton/
 | قالب Modern RTL | `templates/modern-rtl/`، `scripts/make-modern-rtl-template.py` |
 | پشتیبانی RTL در PPTX | `servers/fastapi/utils/pptx_rtl.py`، `scripts/fix-pptx-fonts.cjs`، `servers/nextjs/lib/pptx-font.ts` |
 | تولید تصویر محلی (DreamShaper 8) | `servers/fastapi/utils/local_image_generator.py`، `services/image_generation_service.py`، `models/image_prompt.py` |
+| استخراج و استفاده از تصاویر فایل ورودی | `servers/fastapi/services/source_image_extractor.py`، `servers/fastapi/api/v1/ppt/endpoints/presentation.py` (اتصال)، `servers/fastapi/utils/llm_calls/generate_smart_presentation.py` (`resolve_smart_source_images`) |
+| ویرایش تصویر با پرامپت (img2img) | `servers/fastapi/utils/local_image_generator.py` (`render_local_img2img_image`)، `servers/fastapi/api/v1/ppt/endpoints/images.py` (`POST /api/v1/ppt/images/edit`)، `servers/fastapi/services/chat/tools.py` (`generateAssets`)، `servers/nextjs/app/(presentation-generator)/components/ImageEditor.tsx` |
 | seed یکتا و تنوع تصاویر هر اسلاید | `servers/fastapi/api/v1/ppt/endpoints/presentation.py` (`_materialize_smart_slide_images`، `_SMART_IMAGE_VARIATIONS`) |
 | پرامپت‌های تصویر و طراحی هوشمند | `servers/fastapi/utils/llm_calls/generate_smart_presentation.py` |
 | نرمال‌سازی same-origin دارایی‌ها در خروجی | `servers/nextjs/utils/api.ts`، `servers/nextjs/app/(export)/pdf-maker/PdfMakerPage.tsx` |

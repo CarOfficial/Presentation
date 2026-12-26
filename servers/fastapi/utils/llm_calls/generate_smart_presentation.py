@@ -9,6 +9,7 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 import llmai
 from fastapi import HTTPException
@@ -96,6 +97,19 @@ Overflow prevention is a hard requirement:
 - Cards containing text should use content-driven height (`h-auto`) unless a
   fixed height is essential. When fixed height is essential, reduce copy,
   padding, gaps, font size, and line height until the full text fits.
+- Every content or closing slide must keep a visible header block at the top:
+  a small eyebrow label and an `<h2>` heading that states the slide title.
+  Budget about 110px for this header (including its bottom margin) before
+  laying out the body; never drop the heading or eyebrow to make room.
+- Plan spacing by item count before styling; never copy the two-card reference
+  spacing onto a longer stack, and never stack more than 4 cards in a single
+  column. A 3-card stack uses compact spacing (for example section `py-8`,
+  heading `text-4xl mb-4`, list `gap-3`, cards `p-4`, card titles `text-xl`,
+  body `text-base leading-6`). A 4-card stack must be tighter (list `gap-2`,
+  cards `px-4 py-3`, badges `h-9 w-9 text-base`) and the header plus all cards
+  must fit inside 720px. If the source gives 5 or more points, merge related
+  points into at most 4 cards or arrange the cards in a 2-column grid (two
+  cards per row) instead of one long column.
 - Use this font-size step-down ladder when space is tight: 48, 43, 36, 32, 28,
   24, 20, 18, 16, 14. Never reduce body text below 14px.
 - Never use `overflow-auto`, `overflow-scroll`, `overflow-x-auto`,
@@ -209,15 +223,39 @@ Photographic images (mandatory):
 - The deck must contain real photographs: one large hero image on the title
   slide and images on at least two other appropriate slides (split layouts or
   card groups).
-- Insert each image ONLY as a placeholder tag with no src attribute, exactly
+- Insert each generated image ONLY as a placeholder tag with no src attribute, exactly
   like: <img data-image-prompt="photorealistic modern data center with glowing
   blue server racks, cinematic lighting, high detail" data-image-aspect="landscape"
   class="h-full w-full rounded-3xl object-cover" alt="" />
 - The backend generates every image offline from data-image-prompt and fills
-  in src. Never write src, external URLs, image search links or data URIs.
+  in src. Never write src on any image tag, and never write external
+  URLs, image search links or data URIs.
+- Real source images: the prompt may list "Source images" extracted from the
+  user's input files. These are real pictures already stored by the app. When a
+  source image matches the slide topic, prefer it over generated art by writing
+  a tag that names the source id AND keeps an English fallback prompt, exactly
+  like: <img data-source-image="src-1" data-image-prompt="photorealistic
+  modern solar farm at golden hour, rows of panels, warm light, high detail"
+  data-image-aspect="landscape" class="h-full w-full object-cover" alt="short
+  description" />. NEVER write a src attribute on any image tag; the backend
+  fills src from the listed src value of that id. The backend shows the real
+  source image the first time an id is selected, and generates a fresh picture
+  from data-image-prompt if the same id is chosen again on another slide, so
+  give different slides different source ids when possible and always keep a
+  tailored fallback prompt on source-image tags. Prefer the most relevant
+  source image (for example the product, team, diagram or site the slide talks
+  about), especially for the title slide hero and content slides. Use a
+  generated-only placeholder (data-image-prompt with no data-source-image)
+  when no listed source image fits the slide.
 - data-image-prompt must be an English, vivid and concrete visual description
   with subject, environment, lighting and mood. Do not mention text, logos,
   charts, screenshots, UI or watermarks in the described image.
+- The prompt is the ONLY thing the offline image generator sees, so it must
+  directly depict the specific subject of THIS slide (its title, numbers and
+  key claim): name the exact objects, place, industry and activity, e.g.
+  "photorealistic hospital pharmacy robot preparing medicine trays, cool clean
+  lighting, high detail". The image must never contradict the slide text or
+  show something unrelated or generic.
 - Every image placeholder on every slide MUST have its own unique, specific
   prompt tailored to that slide's topic and title. Never reuse the same prompt
   (or near-identical wording) on two slides. Vary the subject, camera angle,
@@ -538,9 +576,33 @@ def get_smart_messages(
     template_design_context: str = "",
     completed_slides: Optional[Sequence[dict[str, str]]] = None,
     retry_error: Optional[str] = None,
+    source_images: Optional[Sequence[dict[str, str]]] = None,
 ) -> list[Message]:
     completed_slides = completed_slides or []
     remaining_count = n_slides - len(completed_slides)
+    source_image_lines = []
+    for entry in source_images or []:
+        src = str(entry.get("src") or "").strip()
+        if not src:
+            continue
+        source_image_lines.append(
+            json.dumps(
+                {
+                    "id": str(entry.get("id") or ""),
+                    "src": src,
+                    "description": str(entry.get("description") or ""),
+                },
+                ensure_ascii=False,
+            )
+        )
+    source_images_block = (
+        "\n\nSource images extracted from the user's input files (real "
+        "images; use the most relevant ones as explained above):\n[\n"
+        + "\n".join(source_image_lines)
+        + "\n]"
+        if source_image_lines
+        else ""
+    )
     count_instruction = (
         f"Generate exactly {remaining_count} remaining slide blocks in this response. "
         f"Slides 1-{len(completed_slides)} are already accepted."
@@ -588,7 +650,7 @@ Design template to follow (palette, typography, layout archetypes):
 
 Source context:
 {source_context or "No source documents supplied"}
-{reference_context}
+{reference_context}{source_images_block}
 """
     ).strip()
     return [
@@ -806,6 +868,174 @@ def _validate_smart_slide_layout_safety(html: str) -> None:
                 + " ".join(layout_issues)
             ),
         )
+
+
+_SMART_IMG_TAG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+DEFAULT_FALLBACK_IMAGE_PROMPT = (
+    "photorealistic professional editorial photograph illustrating the slide "
+    "topic, concrete real-world scene, natural lighting, high detail, no text"
+)
+
+
+def _img_attr(tag: str, name: str) -> str:
+    match = re.search(
+        rf"\b{re.escape(name)}\s*=\s*(?:\"([^\"]*)\"|'([^']*)')",
+        tag,
+        re.IGNORECASE,
+    )
+    if match is None:
+        return ""
+    raw = match.group(1) if match.group(1) is not None else match.group(2) or ""
+    return html_module.unescape(raw)
+
+
+def _remove_img_attr(tag: str, name: str) -> str:
+    return re.sub(
+        rf"\s+{re.escape(name)}(?:\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+))?",
+        "",
+        tag,
+        flags=re.IGNORECASE,
+    )
+
+
+def _set_img_attr(tag: str, name: str, value: str) -> str:
+    cleaned = _remove_img_attr(tag, name)
+    stripped = cleaned.rstrip()
+    closing = "/>" if stripped.endswith("/>") else ">"
+    body = stripped[: -len(closing)].rstrip()
+    escaped = html_module.escape(value, quote=True)
+    return f'{body} {name}="{escaped}"{closing}'
+
+
+def _source_image_index(
+    source_images: Optional[Sequence[dict[str, str]]],
+) -> tuple[dict[str, str], list[str]]:
+    by_id: dict[str, str] = {}
+    order: list[str] = []
+    for entry in source_images or []:
+        if not isinstance(entry, dict):
+            continue
+        src = str(entry.get("src") or "").strip()
+        sid = str(entry.get("id") or "").strip()
+        if not src or not sid or sid in by_id:
+            continue
+        by_id[sid] = src
+        order.append(sid)
+    return by_id, order
+
+
+def _match_source_image_id(
+    value: str, by_id: dict[str, str], by_src: dict[str, str]
+) -> str:
+    candidate = (value or "").strip()
+    if not candidate:
+        return ""
+    if candidate in by_id:
+        return candidate
+    lowered = candidate.lower()
+    for sid in by_id:
+        if sid.lower() == lowered or sid.lower() == f"src-{lowered}":
+            return sid
+    if candidate.startswith(("http://", "https://")):
+        path = urlparse(candidate).path
+    else:
+        path = candidate.split("?", 1)[0].split("#", 1)[0]
+    for src, sid in by_src.items():
+        if path and (path == src or path == urlparse(src).path):
+            return sid
+    return ""
+
+
+def _collect_used_source_images(
+    html: str,
+    source_images: Optional[Sequence[dict[str, str]]],
+    used_source_ids: set[str],
+) -> None:
+    by_id, _ = _source_image_index(source_images)
+    if not by_id:
+        return
+    by_src = {src: sid for sid, src in by_id.items()}
+    for tag in _SMART_IMG_TAG.findall(html):
+        sid = _match_source_image_id(
+            _img_attr(tag, "data-source-image"), by_id, by_src
+        ) or _match_source_image_id(_img_attr(tag, "src"), by_id, by_src)
+        if sid:
+            used_source_ids.add(sid)
+
+
+def resolve_smart_source_images(
+    html: str,
+    source_images: Optional[Sequence[dict[str, str]]],
+    used_source_ids: set[str],
+) -> str:
+    """Turn source-image references chosen by the model into concrete images.
+
+    Small local models often omit the long ``src`` value. The prompt therefore
+    lets them pick a source image by short id (``data-source-image="src-1"``)
+    plus a fallback ``data-image-prompt``. The first use of an id gets the real
+    extracted picture; later uses of the same id (or unknown/empty references)
+    become regular generated placeholders using the fallback prompt or another
+    still-unused source image.
+    """
+    by_id, order = _source_image_index(source_images)
+    if not by_id:
+        def fill_bare(match: re.Match[str]) -> str:
+            tag = match.group(0)
+            if _img_attr(tag, "src").strip() or _img_attr(tag, "data-image-prompt").strip():
+                return tag
+            return _set_img_attr(tag, "data-image-prompt", DEFAULT_FALLBACK_IMAGE_PROMPT)
+
+        return _SMART_IMG_TAG.sub(fill_bare, html)
+
+    by_src = {src: sid for sid, src in by_id.items()}
+
+    def next_unused_id() -> str:
+        for sid in order:
+            if sid not in used_source_ids:
+                return sid
+        return ""
+
+    def replace_tag(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        prompt = _img_attr(tag, "data-image-prompt").strip()
+        raw_src = _img_attr(tag, "src").strip()
+        declared_id = _img_attr(tag, "data-source-image").strip()
+        referenced = _match_source_image_id(declared_id, by_id, by_src) or (
+            _match_source_image_id(raw_src, by_id, by_src)
+        )
+        if referenced and referenced not in used_source_ids:
+            used_source_ids.add(referenced)
+            tag = _set_img_attr(tag, "src", by_id[referenced])
+            tag = _set_img_attr(tag, "data-source-image", referenced)
+            return _remove_img_attr(tag, "data-image-prompt")
+
+        if referenced:
+            # Same source image requested on another slide: generate a fresh
+            # picture from the fallback prompt when the model supplied one,
+            # otherwise reuse the real photo instead of leaving a broken tag.
+            if prompt:
+                tag = _remove_img_attr(tag, "src")
+                return _remove_img_attr(tag, "data-source-image")
+            return _set_img_attr(tag, "src", by_id[referenced])
+
+        if not raw_src and not prompt:
+            fallback_id = next_unused_id()
+            if fallback_id:
+                used_source_ids.add(fallback_id)
+                tag = _set_img_attr(tag, "src", by_id[fallback_id])
+                tag = _set_img_attr(tag, "data-source-image", fallback_id)
+            else:
+                tag = _remove_img_attr(tag, "data-source-image")
+                tag = _set_img_attr(
+                    tag, "data-image-prompt", DEFAULT_FALLBACK_IMAGE_PROMPT
+                )
+            return tag
+
+        if declared_id and not raw_src:
+            tag = _remove_img_attr(tag, "data-source-image")
+        return tag
+
+    return _SMART_IMG_TAG.sub(replace_tag, html)
 
 
 def _slide_from_html(value: Any, index: int) -> dict[str, str]:
@@ -1099,6 +1329,7 @@ async def generate_smart_presentation(
     on_slide: SmartSlideCallback | None = None,
     on_metrics: SmartMetricsCallback | None = None,
     on_retry: SmartRetryCallback | None = None,
+    source_images: Optional[Sequence[dict[str, str]]] = None,
 ) -> dict[str, Any]:
     resolved = await asyncio.to_thread(resolve_configured_llm, use_openai_responses_api=True)
     client, model, client_config = resolved.client, resolved.model, resolved.client_config
@@ -1109,10 +1340,14 @@ async def generate_smart_presentation(
     )
     reasoning, configured_thinking_support = get_smart_reasoning_config(model, client)
     accepted_slides: list[dict[str, str]] = []
+    used_source_ids: set[str] = set()
     for index, saved_slide in enumerate(existing_slides or []):
         normalized_slide = _slide_from_html(
             _normalize_saved_slide_asset_urls(str(saved_slide.get("html") or "")),
             index,
+        )
+        _collect_used_source_images(
+            normalized_slide["html"], source_images, used_source_ids
         )
         _validate_slide_position(
             normalized_slide,
@@ -1178,6 +1413,7 @@ async def generate_smart_presentation(
             fonts=fonts,
             completed_slides=accepted_slides,
             retry_error=retry_error,
+            source_images=source_images,
         )
         parser = SmartSlideStreamParser()
         attempt_slides: list[dict[str, str]] = []
@@ -1197,6 +1433,11 @@ async def generate_smart_presentation(
                         status_code=400,
                         detail="The model generated too many Smart slides",
                     )
+                resolved_html = resolve_smart_source_images(
+                    slide["html"], source_images, used_source_ids
+                )
+                if resolved_html != slide["html"]:
+                    slide = {**slide, "html": resolved_html}
                 _validate_slide_position(
                     slide,
                     index,

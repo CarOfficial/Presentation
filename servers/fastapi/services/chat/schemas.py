@@ -219,12 +219,32 @@ class GenerateIconInput(StrictSchemaModel):
     query: str = Field(min_length=1, max_length=1000)
 
 
-class GenerateAssetItemInput(StrictSchemaModel):
+class GenerateAssetItemInput(OpenAIStrictSchemaModel):
     kind: Literal["image", "icon"]
     prompt: str = Field(
         min_length=1,
         max_length=4000,
-        description="Image prompt or icon search query.",
+        description=(
+            "Image prompt, icon search query, or (when source_image_url is set) "
+            "the requested edit to the existing image."
+        ),
+    )
+    source_image_url: str | None = Field(
+        ...,
+        max_length=2000,
+        description=(
+            "Existing image URL or /app_data/ path from the slide to edit with "
+            "img2img. Use null to generate a brand new image."
+        ),
+    )
+    strength: float | None = Field(
+        ...,
+        ge=0.2,
+        le=0.85,
+        description=(
+            "Edit strength (0.2 keeps the original composition closely, 0.85 "
+            "allows larger changes). Use null for the default 0.55."
+        ),
     )
 
 

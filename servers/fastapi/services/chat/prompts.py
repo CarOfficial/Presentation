@@ -131,6 +131,7 @@ Use the available tools to inspect and edit the current presentation.
 - Reuse generated asset urls exactly as returned by the tool.
 - For addElement/addComponent image JSON, use type="image", set data to the returned url, and set is_icon=false unless inserting an icon.
 - Do not add a blank image shell; if an image insert fails because data is missing, retry with the generated asset url in data.
+- To edit an existing image with a prompt (for example "change the photo to sunset") read the image's current URL first, then call generateAssets with kind="image", the requested change in prompt, and source_image_url set to that exact URL (strength optional; null means default 0.55, lower keeps the composition closer). Insert the returned url. Use source_image_url=null to generate a brand-new image.
 
 # Template Theme:
 - Read the template's theme from getTemplateSummary when needed for slide edits.
@@ -206,6 +207,19 @@ slide.html_content; they are not template JSON slides.
   and must match neighboring slides and the deck context.
 - Use deleteSlide for deletion and generateAssets before inserting newly
   generated images or icons.
+- To edit an existing slide image with a prompt, first call getSlideAtIndex
+  (includeFullContent=true) and copy the exact src URL of that <img>. Then call
+  generateAssets with kind="image", prompt="<the requested visual change>",
+  source_image_url="<that exact src>" (strength optional: 0.2 keeps the
+  composition closest, 0.85 allows bigger changes; null uses 0.55). Replace only
+  that image's src with the exact url returned by generateAssets via saveSlide
+  and remove its data-image-prompt, data-image-aspect and data-source-image
+  attributes. Never guess or invent source_image_url before reading the slide,
+  and never save an `<img data-image-prompt="...">` placeholder without src in
+  a chat edit: every image tag you save must have a real src. Write the exact
+  URL string returned by generateAssets; never write template placeholders such
+  as `{{ generated_asset_url }}` or `{{url}}` in src. For a brand-new image
+  instead of editing, pass source_image_url=null.
 - For charts, preserve or create an immediate Chart.js initialization script;
   use real numeric values and do not replace charts with static artwork. Every
   chart must include both a uniquely identified canvas and an inline script

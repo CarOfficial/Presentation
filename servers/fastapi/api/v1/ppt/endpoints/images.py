@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import List
 from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, Query, Header
+from pydantic import BaseModel, Field
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -20,6 +21,7 @@ from utils.asset_directory_utils import (
     filesystem_image_path_to_app_data_url,
     get_images_directory,
     normalize_slide_asset_url,
+    resolve_image_path_to_filesystem,
 )
 from utils.get_env import get_pexels_api_key_env, get_pixabay_api_key_env
 from utils.image_provider import get_selected_image_provider
@@ -339,6 +341,70 @@ async def upload_image(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to upload image: {str(e)}")
+
+
+class ImageEditRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=4000)
+    image_url: str | None = None
+    image_id: uuid.UUID | None = None
+    strength: float = Field(default=0.55, ge=0.2, le=0.85)
+    width: float | None = None
+    height: float | None = None
+
+
+@IMAGES_ROUTER.post("/edit")
+async def edit_image_with_prompt(
+    request: ImageEditRequest,
+    sql_session: AsyncSession = Depends(get_async_session),
+):
+    """Edit an existing image (img2img) using a natural-language prompt."""
+    source_path: str | None = None
+    if request.image_id is not None:
+        asset = await sql_session.get(ImageAsset, request.image_id)
+        if asset is None or not os.path.isfile(asset.path):
+            raise HTTPException(status_code=404, detail="Source image not found")
+        source_path = asset.path
+    elif request.image_url and request.image_url.strip():
+        source_path = resolve_image_path_to_filesystem(request.image_url)
+        if not source_path:
+            raise HTTPException(status_code=404, detail="Source image not found")
+    else:
+        raise HTTPException(
+            status_code=422, detail="image_url or image_id is required"
+        )
+
+    if (request.width is None) != (request.height is None) or any(
+        value is not None and (not math.isfinite(value) or value <= 0)
+        for value in (request.width, request.height)
+    ):
+        raise HTTPException(
+            status_code=422, detail="width and height must both be positive"
+        )
+
+    target_size = (
+        (request.width, request.height)
+        if request.width is not None and request.height is not None
+        else None
+    )
+    image_generation_service = ImageGenerationService(get_images_directory())
+    try:
+        edited = await image_generation_service.generate_edited_image(
+            source_image_path=source_path,
+            prompt=request.prompt,
+            strength=request.strength,
+            target_size=target_size,
+        )
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise normalize_image_generation_error(error) from error
+
+    sql_session.add(edited)
+    await sql_session.commit()
+    await sql_session.refresh(edited)
+    response = _image_asset_api_dict(edited)
+    response["prompt"] = request.prompt.strip()
+    return response
 
 
 @IMAGES_ROUTER.get("/uploaded")

@@ -70,6 +70,10 @@ const ImageEditor = ({
   >([]);
   const [prompt, setPrompt] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [editPrompt, setEditPrompt] = useState<string>("");
+  const [editStrength, setEditStrength] = useState<number>(0.55);
+  const [isEditingImage, setIsEditingImage] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const [stockSearchResults, setStockSearchResults] = useState<string[]>([]);
   const [isSearchingStock, setIsSearchingStock] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -296,6 +300,45 @@ const ImageEditor = ({
       notify.error("Image generation failed", message);
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  /**
+   * Edits the current image with a natural-language prompt (img2img).
+   */
+  const handleAiEditImage = async () => {
+    const instruction = editPrompt.trim();
+    if (!instruction) {
+      setEditError("Describe how the image should change");
+      return;
+    }
+    if (!previewImages) {
+      setEditError("There is no current image to edit");
+      return;
+    }
+    try {
+      setIsEditingImage(true);
+      setEditError(null);
+      const result = await ImagesApi.editImage({
+        imageUrl: previewImages,
+        prompt: instruction,
+        strength: editStrength,
+      });
+      const editedUrl = resolveEditorImageSource(result);
+      if (!editedUrl) {
+        throw new Error("The image editor did not return an image");
+      }
+      setPreviewImages(editedUrl);
+      notify.success("Image edited", "The updated image was applied.");
+      handleImageChange(editedUrl);
+    } catch (err: any) {
+      console.error("Error in image edit", err);
+      const message =
+        err?.message || "Failed to edit image. Please try again.";
+      setEditError(message);
+      notify.error("Image edit failed", message);
+    } finally {
+      setIsEditingImage(false);
     }
   };
 
@@ -649,8 +692,66 @@ const ImageEditor = ({
                   </div>
                 </div>
               </TabsContent>
-              <TabsContent value="edit" className="mt-4 space-y-4">
+              <TabsContent value="edit" className="mt-4 space-y-4 overflow-y-auto hide-scrollbar h-[85vh]">
                 <div className="space-y-4">
+                  <div className="rounded-lg border border-gray-200 p-4 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-medium mb-1">
+                        Edit image with AI prompt
+                      </h3>
+                      <p className="text-xs text-gray-500">
+                        Describe the change (for example: "make it sunset",
+                        "change the background to a modern office", "add warm
+                        lighting"). The original composition is kept.
+                      </p>
+                    </div>
+                    <Textarea
+                      placeholder="Describe how this image should change..."
+                      value={editPrompt}
+                      onChange={(e) => setEditPrompt(e.target.value)}
+                      className="min-h-[80px]"
+                      disabled={isEditingImage}
+                    />
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-gray-600 whitespace-nowrap">
+                        Change strength: {Math.round(editStrength * 100)}%
+                      </span>
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={0.85}
+                        step={0.05}
+                        value={editStrength}
+                        onChange={(e) =>
+                          setEditStrength(parseFloat(e.target.value))
+                        }
+                        disabled={isEditingImage}
+                        className="flex-1"
+                      />
+                    </div>
+                    <Button
+                      onClick={handleAiEditImage}
+                      className="w-full rounded-[38.4px] bg-[#EDEEEF] px-[12.8px] py-2 text-[#191919] shadow-none hover:bg-[#E1E1E5] disabled:bg-[#EDEEEF] disabled:text-[#999]"
+                      disabled={
+                        !editPrompt.trim() ||
+                        isEditingImage ||
+                        !previewImages ||
+                        isGenerating
+                      }
+                    >
+                      {isEditingImage ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-4 h-4 mr-2" />
+                      )}
+                      {isEditingImage
+                        ? "Editing image..."
+                        : "Apply AI edit"}
+                    </Button>
+                    {editError && (
+                      <p className="text-red-500 text-sm">{editError}</p>
+                    )}
+                  </div>
                   <ImageEditorToolbar
                     objectFit={objectFit}
                     isFocusPointMode={isFocusPointMode}

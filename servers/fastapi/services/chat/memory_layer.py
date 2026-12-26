@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from api.v1.auth.context import get_current_owner_id
 from constants.presentation import MAX_NUMBER_OF_SLIDES
 from models.image_prompt import ImagePrompt
 from models.presentation_outline_model import PresentationOutlineModel, SlideOutlineModel
@@ -734,6 +735,29 @@ class PresentationChatMemoryLayer:
 
         return normalize_slide_asset_url(str(image))
 
+    async def edit_image(
+        self, prompt: str, source_image_url: str, strength: float | None = None
+    ) -> str:
+        from utils.asset_directory_utils import resolve_image_path_to_filesystem
+
+        source_path = resolve_image_path_to_filesystem(source_image_url)
+        if not source_path:
+            LOGGER.warning(
+                "Chat image edit source image not found: source_image_url=%r owner=%r",
+                source_image_url,
+                get_current_owner_id(),
+            )
+            raise ValueError("Source image not found for editing")
+        image_generation_service = ImageGenerationService(get_images_directory())
+        image = await image_generation_service.generate_edited_image(
+            source_image_path=source_path,
+            prompt=prompt,
+            strength=strength if strength is not None else 0.55,
+        )
+        self._sql_session.add(image)
+        await self._sql_session.commit()
+        return normalize_slide_asset_url(filesystem_image_path_to_app_data_url(image.path))
+
     async def generate_icon(self, query: str) -> str:
         icons = await ICON_FINDER_SERVICE.search_icons(
             query,
@@ -1060,6 +1084,146 @@ class PresentationChatMemoryLayer:
             "slides": slide_rows,
         }
 
+    async def _latest_asset_url_for_prompt(self, prompt: str) -> str | None:
+        """Find the newest existing image asset that was generated for ``prompt``."""
+        normalized = " ".join((prompt or "").split()).strip().lower()
+        if not normalized:
+            return None
+        statement = (
+            select(ImageAsset)
+            .order_by(ImageAsset.created_at.desc())
+            .limit(300)
+        )
+        owner_id = get_current_owner_id()
+        if owner_id is not None:
+            statement = statement.where(ImageAsset.owner_id == owner_id)
+        assets = await self._sql_session.scalars(statement)
+        for asset in assets:
+            extras = asset.extras or {}
+            asset_prompt = " ".join(
+                str(extras.get("prompt") or "").split()
+            ).strip().lower()
+            if asset_prompt == normalized and os.path.isfile(asset.path):
+                return normalize_slide_asset_url(
+                    filesystem_image_path_to_app_data_url(asset.path)
+                )
+        return None
+
+    @staticmethod
+    def _is_placeholder_img_src(src: str) -> bool:
+        """Detect empty or template-like image src values written by the model."""
+        value = (src or "").strip()
+        if not value:
+            return True
+        lowered = value.lower()
+        if "{{" in value or "}}" in value or "${" in value:
+            return True
+        if "generated_asset_url" in lowered or "asset_url" in lowered:
+            return True
+        if value.startswith("<") or value.endswith(">"):
+            return True
+        return lowered in {"url", "image_url", "image", "src", "placeholder"}
+
+    @staticmethod
+    def _normalize_prompt_key(prompt: str) -> str:
+        return " ".join((prompt or "").split()).strip().lower()
+
+    async def _materialize_saved_smart_html(
+        self,
+        html: str,
+        generated_assets: list[dict[str, Any]] | None = None,
+    ) -> str:
+        """Fill image placeholders left in a chat-edited Smart slide.
+
+        Models sometimes save ``<img data-image-prompt="...">`` or a templated
+        ``src="{{ generated_asset_url }}"`` instead of the URL returned by
+        generateAssets. Reuse the matching asset from this turn (for example the
+        result of a prompt-based image edit), fall back to an existing asset for
+        the same prompt, or generate the image now so a saved slide never keeps
+        an empty/broken image tag.
+        """
+        from utils.llm_calls.generate_smart_presentation import (
+            DEFAULT_FALLBACK_IMAGE_PROMPT,
+            _SMART_IMG_TAG,
+            _img_attr,
+            _remove_img_attr,
+            _set_img_attr,
+        )
+
+        tags = _SMART_IMG_TAG.findall(html)
+        if not tags:
+            return html
+        turn_assets = [
+            asset
+            for asset in (generated_assets or [])
+            if isinstance(asset, dict)
+            and isinstance(asset.get("url"), str)
+            and asset["url"].strip()
+        ]
+        used_urls: set[str] = set()
+        for tag in tags:
+            src = _img_attr(tag, "src").strip()
+            is_placeholder = self._is_placeholder_img_src(src)
+            if not is_placeholder:
+                if src.startswith("/app_data/"):
+                    absolute = normalize_slide_asset_url(src)
+                    if absolute and absolute != src:
+                        html = html.replace(tag, _set_img_attr(tag, "src", absolute), 1)
+                used_urls.add(src)
+                continue
+            prompt = _img_attr(tag, "data-image-prompt").strip()
+            url: str | None = None
+            if turn_assets:
+                prompt_key = self._normalize_prompt_key(prompt)
+                if prompt_key:
+                    for asset in reversed(turn_assets):
+                        candidate = asset["url"].strip()
+                        if candidate in used_urls:
+                            continue
+                        if self._normalize_prompt_key(asset.get("prompt") or "") == prompt_key:
+                            url = candidate
+                            break
+                if url is None:
+                    for asset in reversed(turn_assets):
+                        candidate = asset["url"].strip()
+                        if candidate in used_urls:
+                            continue
+                        if str(asset.get("kind") or "image") == "image":
+                            url = candidate
+                            break
+            if url is None and prompt:
+                url = await self._latest_asset_url_for_prompt(prompt)
+            if url is None:
+                effective_prompt = prompt or DEFAULT_FALLBACK_IMAGE_PROMPT
+                try:
+                    image_generation_service = ImageGenerationService(
+                        get_images_directory()
+                    )
+                    generated = await image_generation_service.generate_image(
+                        ImagePrompt(prompt=effective_prompt)
+                    )
+                    if isinstance(generated, ImageAsset):
+                        self._sql_session.add(generated)
+                        url = normalize_slide_asset_url(
+                            filesystem_image_path_to_app_data_url(generated.path)
+                        )
+                    else:
+                        url = normalize_slide_asset_url(str(generated))
+                except Exception as exc:
+                    LOGGER.warning(
+                        "Smart chat slide image materialization failed: %s", exc
+                    )
+                    continue
+            if not url:
+                continue
+            used_urls.add(url)
+            replacement = _set_img_attr(tag, "src", url)
+            replacement = _remove_img_attr(replacement, "data-image-prompt")
+            replacement = _remove_img_attr(replacement, "data-image-aspect")
+            replacement = _remove_img_attr(replacement, "data-source-image")
+            html = html.replace(tag, replacement, 1)
+        return html
+
     async def save_html_slide(
         self,
         *,
@@ -1067,6 +1231,7 @@ class PresentationChatMemoryLayer:
         index: int,
         replace_old_slide_at_index: bool,
         speaker_note: str | None = None,
+        generated_assets: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         from fastapi import HTTPException
         from utils.llm_calls.generate_smart_presentation import (
@@ -1098,6 +1263,9 @@ class PresentationChatMemoryLayer:
                 "message": "Smart slide HTML failed validation.",
                 "validation_errors": [str(exc.detail)],
             }
+        normalized_html = await self._materialize_saved_smart_html(
+            normalized_html, generated_assets
+        )
 
         target_index = max(0, index)
         title = self._smart_slide_title(normalized_html, target_index)
