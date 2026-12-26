@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import html as html_module
 import json
+import os
 import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
@@ -47,6 +48,12 @@ DEFAULT_SMART_SLIDE_COUNT = 8
 MAX_SMART_SLIDE_COUNT = MAX_NUMBER_OF_SLIDES
 SMART_GENERATION_MAX_ATTEMPTS = 8
 SMART_GENERATION_METRICS_INTERVAL_SECONDS = 5.0
+# A normal slide block is about 1-3k characters of HTML. If the model streams
+# far more than that without closing the slide marker it is looping, so abort
+# the attempt early (cancelling the provider request) and retry from the saved
+# prefix instead of generating for many minutes.
+SMART_MAX_UNFINISHED_SLIDE_CHARS = 8_000
+SMART_STREAM_IDLE_TIMEOUT_SECONDS = 90.0
 SMART_TITLE_MAX_VISIBLE_CHARACTERS = 800
 SMART_TITLE_MAX_VISIBLE_WORDS = 80
 SMART_VISUAL_MAX_VISIBLE_CHARACTERS = 1400
@@ -364,6 +371,25 @@ SMART_SLIDE_BLOCK_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 _FENCE_PATTERN = re.compile(r"^\s*```(?:html)?\s*|\s*```\s*$", re.IGNORECASE)
+# Checkpointed slides already have app-generated images inlined. FastAPI
+# stores those as absolute backend URLs, which the model-output validator
+# rejects as external media; normalize them back to same-origin paths before
+# re-validating a saved prefix for resume.
+_SAVED_BACKEND_ASSET_SRC_PATTERN = re.compile(
+    r"(?P<prefix>\bsrc\s*=\s*[\"'])(?:https?:)?//"
+    r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?"
+    r"(?P<path>/app_data/[^\"']+)(?P<quote>[\"'])",
+    re.IGNORECASE,
+)
+
+
+def _normalize_saved_slide_asset_urls(html: str) -> str:
+    return _SAVED_BACKEND_ASSET_SRC_PATTERN.sub(
+        lambda match: (
+            f"{match.group('prefix')}{match.group('path')}{match.group('quote')}"
+        ),
+        html,
+    )
 _UNSAFE_DOCUMENT_TAGS = re.compile(
     r"</?(?:html|head|body|style|link|meta|base|iframe|object|embed|form)\b[^>]*>",
     re.IGNORECASE,
@@ -910,6 +936,18 @@ def normalize_smart_deck(payload: dict[str, Any], n_slides: int) -> dict[str, An
     }
 
 
+def _stream_idle_timeout_seconds() -> float:
+    raw = (os.getenv("SMART_STREAM_IDLE_TIMEOUT_SECONDS") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+            if value > 0:
+                return value
+        except ValueError:
+            pass
+    return SMART_STREAM_IDLE_TIMEOUT_SECONDS
+
+
 async def _stream_deck_response(
     client: Any,
     model: str,
@@ -925,7 +963,7 @@ async def _stream_deck_response(
     thinking_chunks: list[str] = []
     completion: Any = None
     started_at = time.perf_counter()
-    async for event in stream_generate_events(
+    event_stream = stream_generate_events(
         client,
         **get_generate_kwargs(
             client=client,
@@ -935,26 +973,46 @@ async def _stream_deck_response(
             reasoning=reasoning,
             stream=True,
         ),
-    ):
-        if (
-            isinstance(event, ResponseStreamCompletionChunk)
-            or getattr(event, "type", None) == "completion"
-        ):
-            completion = event
-        elif (
-            isinstance(event, ResponseStreamThinkingChunk)
-            or getattr(event, "type", None) == "thinking"
-        ):
-            chunk = getattr(event, "chunk", None)
-            if isinstance(chunk, str) and chunk:
-                thinking_chunks.append(chunk)
-                if on_thinking_chunk is not None:
-                    await on_thinking_chunk(chunk)
-        elif getattr(event, "type", None) == "content":
-            chunk = getattr(event, "chunk", None)
-            if isinstance(chunk, str):
-                chunks.append(chunk)
-                await on_chunk(chunk)
+    )
+    idle_timeout = _stream_idle_timeout_seconds()
+    try:
+        while True:
+            try:
+                event = await asyncio.wait_for(
+                    event_stream.__anext__(),
+                    timeout=idle_timeout,
+                )
+            except StopAsyncIteration:
+                break
+            except asyncio.TimeoutError as error:
+                raise HTTPException(
+                    status_code=504,
+                    detail=(
+                        "The language model stopped responding before the deck "
+                        "was complete."
+                    ),
+                ) from error
+            if (
+                isinstance(event, ResponseStreamCompletionChunk)
+                or getattr(event, "type", None) == "completion"
+            ):
+                completion = event
+            elif (
+                isinstance(event, ResponseStreamThinkingChunk)
+                or getattr(event, "type", None) == "thinking"
+            ):
+                chunk = getattr(event, "chunk", None)
+                if isinstance(chunk, str) and chunk:
+                    thinking_chunks.append(chunk)
+                    if on_thinking_chunk is not None:
+                        await on_thinking_chunk(chunk)
+            elif getattr(event, "type", None) == "content":
+                chunk = getattr(event, "chunk", None)
+                if isinstance(chunk, str):
+                    chunks.append(chunk)
+                    await on_chunk(chunk)
+    finally:
+        await event_stream.aclose()
     response = extract_text(getattr(completion, "content", None)) or "".join(chunks)
     finish_reason = getattr(completion, "finish_reason", None)
     if not chunks and response:
@@ -1052,7 +1110,10 @@ async def generate_smart_presentation(
     reasoning, configured_thinking_support = get_smart_reasoning_config(model, client)
     accepted_slides: list[dict[str, str]] = []
     for index, saved_slide in enumerate(existing_slides or []):
-        normalized_slide = _slide_from_html(saved_slide.get("html"), index)
+        normalized_slide = _slide_from_html(
+            _normalize_saved_slide_asset_urls(str(saved_slide.get("html") or "")),
+            index,
+        )
         _validate_slide_position(
             normalized_slide,
             index,
@@ -1077,10 +1138,30 @@ async def generate_smart_presentation(
     retry_error: str | None = None
 
     for _attempt in range(SMART_GENERATION_MAX_ATTEMPTS):
-        if _attempt > 0 and on_retry is not None:
-            await on_retry(
-                len(accepted_slides),
-                retry_error or "The prior generation attempt was incomplete.",
+        if _attempt > 0:
+            if on_retry is not None:
+                await on_retry(
+                    len(accepted_slides),
+                    retry_error or "The prior generation attempt was incomplete.",
+                )
+            # An abandoned stream tears down its SDK client/transport so the
+            # provider stops generating. Resolve a fresh client for every retry
+            # instead of reusing the closed one (which would fail immediately).
+            resolved = await asyncio.to_thread(
+                resolve_configured_llm, use_openai_responses_api=True
+            )
+            client, model, client_config = (
+                resolved.client,
+                resolved.model,
+                resolved.client_config,
+            )
+            configured_output_token_limit = getattr(
+                getattr(client_config, "generation", None),
+                "max_output_tokens",
+                None,
+            )
+            reasoning, configured_thinking_support = get_smart_reasoning_config(
+                model, client
             )
         messages = get_smart_messages(
             content=content,
@@ -1125,6 +1206,16 @@ async def generate_smart_presentation(
                 attempt_slides.append(slide)
                 if on_slide is not None:
                     await on_slide(index, slide)
+            unfinished_chars = len(parser.buffer) - parser.parsed_through
+            if unfinished_chars > SMART_MAX_UNFINISHED_SLIDE_CHARS:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "The model wrote "
+                        f"{unfinished_chars} characters without finishing a "
+                        "Smart slide block."
+                    ),
+                )
 
         async def handle_thinking_chunk(chunk: str) -> None:
             nonlocal streamed_thinking, model_supports_thinking

@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
+from datetime import datetime
 import logging
 import os
+import threading
+import time
 
 from fastapi import FastAPI
 
@@ -41,6 +44,53 @@ def _configure_application_logging() -> None:
         logging.basicConfig(level=level)
 
 
+def _local_image_preload_requested() -> bool:
+    return (os.getenv("LOCAL_IMAGE_PRELOAD") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def _write_local_image_model_status(ok: bool, error: str, elapsed: float) -> None:
+    try:
+        log_dir = os.path.join(get_app_data_directory_env(), "logs")
+        os.makedirs(log_dir, exist_ok=True)
+        line = (
+            f"{datetime.now().isoformat(timespec='seconds')} "
+            f"ready={'true' if ok else 'false'} elapsed={elapsed:.1f}s "
+            f"error={error.replace(chr(10), ' ')[:500]}\n"
+        )
+        with open(os.path.join(log_dir, "image_model.log"), "a", encoding="utf-8") as handle:
+            handle.write(line)
+    except Exception:
+        logger.debug("Could not write image model status log", exc_info=True)
+
+
+def _preload_local_image_model() -> None:
+    started = time.monotonic()
+    try:
+        from utils.local_image_generator import (
+            get_local_pipeline_error,
+            warm_local_image_pipeline,
+        )
+
+        ok = warm_local_image_pipeline()
+        error = "" if ok else (get_local_pipeline_error() or "unknown error")
+        elapsed = time.monotonic() - started
+        _write_local_image_model_status(ok, error, elapsed)
+        if ok:
+            logger.info("Local image model ready in %.1fs", elapsed)
+        else:
+            logger.warning("Local image model preload failed: %s", error)
+    except Exception as exc:
+        elapsed = time.monotonic() - started
+        error = f"{type(exc).__name__}: {exc}"
+        _write_local_image_model_status(False, error, elapsed)
+        logger.warning("Local image model preload error: %s", error)
+
+
 @asynccontextmanager
 async def app_lifespan(_: FastAPI):
     """
@@ -64,6 +114,14 @@ async def app_lifespan(_: FastAPI):
         await migrate_provider_settings_from_file(session, codex_environment=codex_environment)
     await import_default_templates_on_startup()
     update_env_with_user_config()
+    if _local_image_preload_requested():
+        # Warm the offline diffusion model after the API is ready so the user
+        # can create a presentation immediately without a cold-start delay.
+        threading.Thread(
+            target=_preload_local_image_model,
+            name="local-image-preload",
+            daemon=True,
+        ).start()
     yield
     # Shutdown: release all database connections to prevent stale/leaked pools.
     await dispose_engines()

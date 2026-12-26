@@ -104,6 +104,15 @@ def get_local_pipeline_error() -> str:
     return _PIPELINE_ERROR
 
 
+def warm_local_image_pipeline() -> bool:
+    """Load the local diffusion pipeline in the background without generating.
+
+    Returns True when the pipeline is ready, or False when loading failed (the
+    renderer then falls back to the abstract image generator).
+    """
+    return _get_local_pipeline() is not None
+
+
 def _resolve_seed(prompt: str, seed: int | None, mod: int) -> int:
     """Return a stable non-negative seed.
 

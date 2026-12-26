@@ -458,6 +458,72 @@ def message_content_to_text(content: Sequence[Any] | str | None) -> Optional[str
     return joined or None
 
 
+def _close_active_provider_response(events: Any) -> bool:
+    """Best-effort close of the provider response held by a running generator.
+
+    The SDK iterates an OpenAI/httpx streaming response inside ``next()``; while
+    that call is blocked on a socket read, closing the surrounding client's
+    connection pool does not necessarily interrupt the in-flight read because
+    the connection has been checked out of the pool. Reaching the response
+    object from the generator frame and closing it releases the socket itself,
+    which unblocks the worker thread and signals the provider to stop.
+    """
+    frame = (
+        getattr(events, "gi_frame", None)
+        or getattr(events, "cr_frame", None)
+        or getattr(events, "ag_frame", None)
+    )
+    if frame is None:
+        return False
+    closed = False
+    for value in list(frame.f_locals.values()):
+        if value is None or isinstance(
+            value, (str, bytes, int, float, bool, list, tuple, dict, set)
+        ):
+            continue
+        stream = getattr(value, "response", None)
+        if stream is None:
+            continue
+        for target in (value, stream):
+            close = getattr(target, "close", None)
+            if callable(close):
+                try:
+                    close()
+                    closed = True
+                    break
+                except Exception:
+                    LOGGER.debug(
+                        "Failed to close provider stream response", exc_info=True
+                    )
+    return closed
+
+
+def _abort_client_request(client: Any, events: Any = None) -> None:
+    """Tear down the transport behind an abandoned stream.
+
+    The provider streaming call runs in a worker thread that blocks on the
+    HTTP response. Closing the active provider response (when it can be
+    reached) and the underlying SDK client makes the blocked read return and
+    tells the provider (for example a local Ollama runner) to stop generating
+    instead of leaving the GPU busy for an abandoned request.
+
+    Note: closing the SDK client makes it unusable for further calls, so
+    callers that retry must build a fresh client per attempt.
+    """
+    if events is not None:
+        _close_active_provider_response(events)
+    inner = getattr(client, "_client", None)
+    for target in (inner, client):
+        if target is None:
+            continue
+        close = getattr(target, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                LOGGER.debug("Failed to close LLM client stream", exc_info=True)
+
+
 async def stream_generate_events(
     client: Any,
     *,
@@ -468,6 +534,7 @@ async def stream_generate_events(
     queue: asyncio.Queue[Any] = asyncio.Queue()
     sentinel = object()
     stop_requested = threading.Event()
+    active_events: list[Any] = []
 
     def enqueue(item: Any) -> None:
         try:
@@ -479,6 +546,7 @@ async def stream_generate_events(
         events = None
         try:
             events = iter(client.generate(**kwargs))
+            active_events.append(events)
             while not stop_requested.is_set():
                 try:
                     event = next(events)
@@ -505,6 +573,7 @@ async def stream_generate_events(
 
     worker_task = asyncio.create_task(asyncio.to_thread(worker))
     completed = False
+    failed = False
     try:
         while True:
             await _raise_if_client_disconnected(disconnect_checker)
@@ -523,16 +592,27 @@ async def stream_generate_events(
                 completed = True
                 break
             if isinstance(item, Exception):
+                failed = True
                 raise item
             yield item
     except asyncio.CancelledError:
-        LOGGER.info("LLM stream cancelled because the client disconnected")
+        LOGGER.info("LLM stream cancelled")
         raise
     finally:
         stop_requested.set()
-        if completed or worker_task.done():
+        if completed or failed or worker_task.done():
             await worker_task
         else:
-            worker_task.add_done_callback(
-                lambda task: None if task.cancelled() else task.exception()
+            # The consumer stopped before the stream ended (parser rejected a
+            # chunk, idle timeout, or client disconnect). Interrupt the
+            # blocking provider read so the upstream request is really
+            # cancelled and does not keep generating in the background.
+            _abort_client_request(
+                client, active_events[0] if active_events else None
             )
+            try:
+                await asyncio.wait_for(asyncio.shield(worker_task), timeout=2.0)
+            except Exception:
+                worker_task.add_done_callback(
+                    lambda task: None if task.cancelled() else task.exception()
+                )
